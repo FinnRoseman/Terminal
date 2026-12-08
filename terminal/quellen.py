@@ -102,8 +102,19 @@ def laufzeit_jahre(kuerzel: str) -> float:
 # ----------------------------------------------------------------------------
 # RSS und Atom
 # ----------------------------------------------------------------------------
-def _zeit(wert: Optional[str]) -> Optional[datetime]:
-    if not wert:
+def _zeit(wert) -> Optional[datetime]:
+    """Zeitangabe aus RSS-Datum, ISO-Text oder Unix-Zeit (Sekunden oder Millisekunden)."""
+    if wert is None or wert == "":
+        return None
+    if isinstance(wert, (int, float)) or (isinstance(wert, str) and wert.strip().isdigit()):
+        zahl = float(wert)
+        if zahl > 1e11:  # Millisekunden
+            zahl /= 1000
+        try:
+            return datetime.fromtimestamp(zahl, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    if not isinstance(wert, str):
         return None
     wert = wert.strip()
     try:

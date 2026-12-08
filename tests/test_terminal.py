@@ -82,6 +82,8 @@ def test_news_beide_formate():
     alt = [{"title": "Alt", "link": "https://example.org/y", "publisher": "AP", "providerPublishTime": 1_800_000_000}]
     assert quellen.news_normalisieren(neu, "AAPL")[0]["quelle"] == "Reuters"
     assert quellen.news_normalisieren(alt)[0]["zeit"].year >= 2026
+    ms = [{"content": {"title": "T", "pubDate": 1_796_000_000_000, "canonicalUrl": {"url": "https://e.org"}}}]
+    assert quellen.news_normalisieren(ms)[0]["zeit"].year == 2026
 
 
 def test_schlusskurse_multiindex():
