@@ -167,3 +167,9 @@ def test_keine_magischen_ausgaben():
                     continue  # Docstring
                 funde.append(f"{datei.name}:{node.lineno}")
     assert not funde, f"Alleinstehende Ausdrücke würden angezeigt: {funde}"
+
+
+def test_leere_reihe_vergleichbar():
+    import pandas as pd
+    leer = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    assert leer[leer.index >= pd.Timestamp("2020-01-01")].empty  # kein TypeError

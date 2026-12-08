@@ -217,6 +217,10 @@ def screen(spez: dict | None = None, groesse: int = 250, liste: str = ""):
 # ----------------------------------------------------------------------------
 # FRED, EZB, RSS
 # ----------------------------------------------------------------------------
+def leere_reihe(name: str = "") -> pd.Series:
+    """Leere Zeitreihe mit Datumsindex, damit Vergleiche mit Datumswerten nicht scheitern."""
+    return pd.Series(dtype=float, index=pd.DatetimeIndex([]), name=name)
+
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def _fred(code: str) -> pd.Series:
     r = requests.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}", timeout=20, headers=KOPF)
@@ -231,7 +235,7 @@ def fred(code: str) -> pd.Series:
     try:
         return _fred(code)
     except Exception:
-        return pd.Series(dtype=float, name=code)
+        return leere_reihe(code)
 
 
 EZB_LAUFZEITEN = ["3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "15Y", "20Y", "30Y"]
@@ -275,7 +279,7 @@ def ezb_reihe(flow: str, schluessel: str, jahre: int = 12) -> pd.Series:
     try:
         return _ezb_reihe(flow, schluessel, jahre)
     except Exception:
-        return pd.Series(dtype=float)
+        return leere_reihe(schluessel)
 
 
 @st.cache_data(ttl=900, show_spinner=False)

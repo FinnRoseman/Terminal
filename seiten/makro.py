@@ -62,7 +62,7 @@ with st.spinner("Lade Makrodaten …"):
     us_10j = daten.fred("DGS10")
     us_spread = daten.fred("T10Y2Y")
 
-ez_10j = kurve_ez["10Y"].dropna() if "10Y" in kurve_ez else pd.Series(dtype=float)
+ez_10j = kurve_ez["10Y"].dropna() if "10Y" in kurve_ez else daten.leere_reihe("10Y")
 ez_zins_seit = ez_zins.index[-1] if not ez_zins.empty else None
 if not ez_zins.empty and ez_zins.index[-1] < pd.Timestamp.today().normalize():
     ez_zins = pd.concat([ez_zins, pd.Series([ez_zins.iloc[-1]], index=[pd.Timestamp.today().normalize()])])
@@ -92,6 +92,9 @@ def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10, treppe: b
     start = pd.Timestamp.today() - pd.DateOffset(years=jahre)
     gezeigt = False
     for name, s, farbe in reihen:
+        # Leere Reihen (Quelle gerade nicht erreichbar) haben keinen Datumsindex und werden übersprungen
+        if s is None or s.empty or not isinstance(s.index, pd.DatetimeIndex):
+            continue
         s = s[s.index >= start]
         if s.empty:
             continue
@@ -167,8 +170,9 @@ with c1:
 with c2:
     reihen = {code: daten.fred(code) for code, _ in US_LAUFZEITEN}
     tab = pd.DataFrame(reihen).dropna(how="all")
-    if len(tab):
-        heute = tab.dropna(thresh=6).index[-1]
+    vollstaendig = tab.dropna(thresh=6) if len(tab) else tab
+    if len(vollstaendig):
+        heute = vollstaendig.index[-1]
         vorher = tab.index[tab.index <= heute - pd.DateOffset(years=1)]
         vorjahr = vorher[-1] if len(vorher) else tab.index[0]
         def punkte_us(tag):
