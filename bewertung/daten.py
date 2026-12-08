@@ -122,7 +122,9 @@ class Firmendaten:
     # Datenqualität
     fehlend: list = field(default_factory=list)
     hinweise: list = field(default_factory=list)
-    unvollstaendig: bool = False   # True, wenn Yahoo keine Stammdaten (Name, Branche, Beta …) geliefert hat
+    unvollstaendig: bool = False   # True, wenn auch der Ersatz keine Branche liefert (Unternehmenstyp geraten)
+    ersatzdaten: bool = False      # True, wenn Stammdaten aus Kursdaten und Yahoo-Suche stammen
+    yahoo_fehler: str = ""         # letzte Fehlermeldung der Stammdaten-Abfrage
 
     # ---- abgeleitete Größen ----
     @property
@@ -293,15 +295,46 @@ def _letzter_kurs(yf, symbol: str) -> Optional[float]:
     return None
 
 
-def _info_laden(tk) -> dict:
-    """Stammdaten mit Wiederholung: Yahoo antwortet bei Überlast oft mit leeren Daten oder „Too Many Requests“."""
+def _info_laden(tk, fehler: Optional[list] = None) -> dict:
+    """Stammdaten mit Wiederholung: Yahoo antwortet bei Überlast oft mit leeren Daten oder „Too Many Requests“.
+
+    Fehlermeldungen von Yahoo landen in ``fehler`` (falls übergeben), damit sie in der App sichtbar werden.
+    """
     for versuch in range(INFO_VERSUCHE):
-        info = _sicher(lambda: tk.info, {}) or {}
+        try:
+            info = tk.info or {}
+        except Exception as e:  # HTTP-Fehler, Sperre, ungültiges Cookie …
+            info = {}
+            if fehler is not None:
+                fehler.append(f"{type(e).__name__}: {e}"[:240])
         if info.get("longName") or info.get("shortName") or info.get("currentPrice") or info.get("regularMarketPrice"):
             return info
         if versuch < INFO_VERSUCHE - 1:
             time.sleep(INFO_PAUSE * (versuch + 1))
     return {}
+
+
+def _suche(yf, ticker: str) -> dict:
+    """Name, Branche und Wertpapierart über die Yahoo-Suche – ein anderer Endpunkt als die Stammdaten."""
+    s = _sicher(lambda: yf.Search(ticker, max_results=6, news_count=0, lists_count=0, raise_errors=False))
+    for q in (getattr(s, "quotes", None) or []):
+        if str(q.get("symbol", "")).upper() == ticker.upper():
+            out = {}
+            for ziel, quelle in (("longName", "longname"), ("shortName", "shortname"), ("sector", "sector"),
+                                 ("industry", "industry"), ("quoteType", "quoteType"), ("exchange", "exchange")):
+                if q.get(quelle):
+                    out[ziel] = q[quelle]
+            return out
+    return {}
+
+
+def ersatz_info(tk, yf, ticker: str) -> dict:
+    """Stammdaten-Ersatz, wenn Yahoos Stammdaten-Abfrage scheitert: Kursdaten (fast_info) plus Yahoo-Suche."""
+    info = _fast_info(tk)
+    if not info:
+        return {}
+    info.update(_suche(yf, ticker))
+    return info
 
 
 def _fast_info(tk) -> dict:
@@ -326,16 +359,26 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
     yf = yf_modul or importlib.import_module("yfinance")
     ticker = ticker.strip().upper()
     tk = yf.Ticker(ticker)
-    info = _info_laden(tk)
+    fehler: list = []
+    info = _info_laden(tk, fehler)
     f = Firmendaten(ticker=ticker)
     if not info:
-        info = _fast_info(tk)
+        info = ersatz_info(tk, yf, ticker)
         if info:
-            f.unvollstaendig = True
-            f.hinweise.append("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, "
-                              "Analystenschätzungen), vermutlich wegen einer vorübergehenden Sperre. Kurs und "
-                              "Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. Lade die Aktie in "
-                              "ein, zwei Minuten neu.")
+            f.ersatzdaten = True
+            f.yahoo_fehler = fehler[-1] if fehler else ""
+            f.unvollstaendig = not info.get("sector")
+            if info.get("sector"):
+                f.hinweise.append("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name und Branche stammen "
+                                  "aus der Yahoo-Suche, Kurs und Aktienanzahl aus den Kursdaten. Beta und "
+                                  "Analystenschätzungen fehlen, dafür gelten Standardwerte (Beta 1,0, Wachstum aus "
+                                  "der Historie).")
+            else:
+                f.hinweise.append("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, "
+                                  "Analystenschätzungen). Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist "
+                                  "aber nur geraten.")
+            if f.yahoo_fehler:
+                f.hinweise.append(f"Fehlermeldung von Yahoo: {f.yahoo_fehler}")
     f.name = info.get("longName") or info.get("shortName") or ticker
     f.sektor = info.get("sector") or ""
     f.branche = info.get("industry") or ""

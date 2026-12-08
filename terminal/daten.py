@@ -12,7 +12,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from bewertung.daten import _info_laden, lade_firma
+from bewertung.daten import _info_laden, ersatz_info, lade_firma
 from bewertung.peers import lade_peer_multiples
 from terminal import quellen
 
@@ -49,7 +49,9 @@ def kurse(tickers, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def _info(ticker: str) -> dict:
-    i = _info_laden(_yf().Ticker(ticker))
+    yf = _yf()
+    tk = yf.Ticker(ticker)
+    i = _info_laden(tk) or ersatz_info(tk, yf, ticker)
     if not i:
         raise LookupError(f"Keine Stammdaten für {ticker}.")
     return i

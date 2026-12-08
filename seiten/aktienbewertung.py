@@ -282,10 +282,16 @@ e = bewerte(f, ann, kk, typ, peers_ok, gewichte=gewichte, multiple_gewichte=mult
 # Kopf: Urteil, Kennzahlen, Skala, Methodenmix und Reverse DCF auf einen Blick
 # ============================================================================
 with kopf:
+    yahoo_fehler = getattr(f, "yahoo_fehler", "")
     if ohne_stammdaten(f):
         st.warning("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, Analystenschätzungen). "
                    "Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. "
-                   "Klick in ein, zwei Minuten noch einmal auf „Bewerten“.")
+                   "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
+                   + (f" Fehlermeldung von Yahoo: {yahoo_fehler}" if yahoo_fehler else ""))
+    elif getattr(f, "ersatzdaten", False):
+        st.info("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name und Branche kommen deshalb aus der "
+                "Yahoo-Suche. Beta und Analystenschätzungen fehlen, dafür gelten Standardwerte. Die Bewertung ist "
+                "trotzdem vollständig; prüf bei Bedarf Beta und Wachstum im Reiter Annahmen.")
     html(d.kopf_html(f, e, ann.sicherheitsmarge))
     html(d.felder_html(
         d.methodenmix_html(e, GEWICHTE[typ], gewichte, typ != typ_erkannt, w),

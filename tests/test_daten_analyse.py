@@ -87,3 +87,18 @@ def test_yahoo_sperre_mit_ersatzdaten(monkeypatch):
     assert f.unvollstaendig and f.kurs == 200.0
     assert f.aktien == pytest.approx(15_000.0)
     assert any("Stammdaten" in h for h in f.hinweise)
+
+
+def test_yahoo_sperre_ersatz_ueber_suche(monkeypatch):
+    """Stammdaten-Abfrage scheitert, die Yahoo-Suche liefert aber Name und Branche: Bewertung bleibt vollständig."""
+    class Suche:
+        def __init__(self, query, **k):
+            self.quotes = [{"symbol": "AAPL", "longname": "Apple Inc.", "sector": "Technology",
+                            "industry": "Consumer Electronics", "quoteType": "EQUITY"}]
+
+    modul = types.SimpleNamespace(Ticker=_GesperrterTicker, Search=Suche)
+    f = lade_firma("AAPL", yf_modul=modul)
+    assert f.ersatzdaten and not f.unvollstaendig
+    assert f.name == "Apple Inc." and f.sektor == "Technology" and f.branche == "Consumer Electronics"
+    assert "Too Many Requests" in f.yahoo_fehler
+    assert any("Fehlermeldung von Yahoo" in h for h in f.hinweise)
