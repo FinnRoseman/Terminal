@@ -27,21 +27,32 @@ def jahresrate(index: pd.Series) -> pd.Series:
     return (index.pct_change(12, fill_method=None) * 100).dropna()
 
 
-def kachel(label: str, s: pd.Series, monatlich: bool, einheit: str = "%", vergleich: str = "Vormonat"):
+NBSP = "\u00a0"
+
+
+def kachel(label: str, s: pd.Series, monatlich: bool, einheit: str = "%", vergleich: str = "Vormonat",
+           seit=None):
     if s.empty:
         return (label, "–", "Daten gerade nicht verfügbar")
     wert = f"{zahl(s.iloc[-1], 2)} {einheit}".strip()
+    if seit is not None:
+        return (label, wert, f"gilt seit {seit:%d.%m.%Y}")
     hinweis = stand(s, monatlich)
     if monatlich and len(s) > 1:
-        hinweis += f", {vergleich} {zahl(s.iloc[-2], 2)} {einheit}".rstrip()
+        hinweis += f", {vergleich} {zahl(s.iloc[-2], 2)}{NBSP}{einheit}"
     elif not monatlich and len(s) > 260:
-        hinweis += f", vor einem Jahr {zahl(s.iloc[-261], 2)} {einheit}"
+        vorjahr = s[s.index <= s.index[-1] - pd.DateOffset(years=1)]
+        if len(vorjahr):
+            hinweis += f", vor einem Jahr {zahl(vorjahr.iloc[-1], 2)}{NBSP}{einheit}"
     return (label, wert, hinweis)
 
 
 with st.spinner("Lade Makrodaten …"):
     ez_zins = daten.ezb_reihe("FM", "B.U2.EUR.4F.KR.DFR.LEV")
-    ez_inflation = daten.ezb_reihe("ICP", "M.U2.N.000000.4.ANR")
+    # Seit Februar 2026 veröffentlicht die EZB den HVPI im neuen Datensatz HICP (ECOICOP 2, Basis 2025 = 100)
+    ez_inflation = daten.ezb_reihe("HICP", "M.U2.N.000000.4D0.ANR")
+    if ez_inflation.empty:
+        ez_inflation = daten.ezb_reihe("ICP", "M.U2.N.000000.4.ANR")
     ez_arbeitslos = daten.ezb_reihe("LFSI", "M.I9.S.UNEHRT.TOTAL0.15_74.T")
     kurve_ez = daten.ezb_kurve()
     us_zins = daten.fred("DFF")
@@ -52,10 +63,13 @@ with st.spinner("Lade Makrodaten …"):
     us_spread = daten.fred("T10Y2Y")
 
 ez_10j = kurve_ez["10Y"].dropna() if "10Y" in kurve_ez else pd.Series(dtype=float)
+ez_zins_seit = ez_zins.index[-1] if not ez_zins.empty else None
+if not ez_zins.empty and ez_zins.index[-1] < pd.Timestamp.today().normalize():
+    ez_zins = pd.concat([ez_zins, pd.Series([ez_zins.iloc[-1]], index=[pd.Timestamp.today().normalize()])])
 
 st.subheader("Euroraum")
 st.markdown(ui.kacheln_html([
-    kachel("EZB-Einlagezins", ez_zins, False),
+    kachel("EZB-Einlagezins", ez_zins, False, seit=ez_zins_seit),
     kachel("Inflation (HVPI, ggü. Vorjahr)", ez_inflation, True),
     kachel("Arbeitslosenquote", ez_arbeitslos, True),
     kachel("Rendite 10 Jahre (Staatsanleihen AAA)", ez_10j, False),
@@ -72,7 +86,7 @@ st.markdown(ui.kacheln_html([
 ]), unsafe_allow_html=True)
 
 
-def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10):
+def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10, treppe: bool = False):
     """Linien für Euroraum und USA; Legende plus Beschriftung am Linienende."""
     fig = go.Figure()
     start = pd.Timestamp.today() - pd.DateOffset(years=jahre)
@@ -82,7 +96,8 @@ def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10):
         if s.empty:
             continue
         gezeigt = True
-        fig.add_trace(go.Scatter(x=s.index, y=s.values, mode="lines", name=name, line=dict(color=farbe, width=2.2),
+        fig.add_trace(go.Scatter(x=s.index, y=s.values, mode="lines", name=name,
+                                 line=dict(color=farbe, width=2.2, shape="hv" if treppe else "linear"),
                                  hovertemplate=f"{name}<br>%{{x|%m.%Y}}: %{{y:,.2f}}<extra></extra>"))
         fig.add_annotation(x=s.index[-1], y=s.iloc[-1], text=f"{name} {zahl(s.iloc[-1], 1)}", showarrow=False,
                            xanchor="left", xshift=6, font=dict(color=farbe, size=12))
@@ -91,14 +106,15 @@ def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10):
         return
     d.stil(fig, 330, y_titel=y_titel)
     fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.12, x=0, font=dict(size=12)),
-                      margin=dict(l=8, r=110, t=40, b=36))
+                      margin=dict(l=8, r=110, t=40, b=36),
+                      xaxis=dict(range=[start, pd.Timestamp.today() + pd.DateOffset(months=2)]))
     st.markdown(f"**{titel}**")
     st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
 
 
 c1, c2 = st.columns(2, gap="medium")
 with c1:
-    vergleich("Leitzinsen", [("EZB", ez_zins, EZ_FARBE), ("Fed", us_zins, US_FARBE)], "%")
+    vergleich("Leitzinsen", [("EZB", ez_zins, EZ_FARBE), ("Fed", us_zins, US_FARBE)], "%", treppe=True)
 with c2:
     vergleich("Inflation gegenüber Vorjahr", [("Euroraum", ez_inflation, EZ_FARBE), ("USA", us_cpi, US_FARBE)], "%")
 c1, c2 = st.columns(2, gap="medium")

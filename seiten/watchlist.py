@@ -48,7 +48,9 @@ zeilen = []
 for t in wl:
     i = infos.get(t, {})
     z = markt.kennzahlen(kurse[t] if t in kurse else pd.Series(dtype=float), t, i.get("shortName") or t)
-    hoch = i.get("fiftyTwoWeekHigh")
+    reihe = kurse[t].dropna() if t in kurse else pd.Series(dtype=float)
+    hoch = i.get("fiftyTwoWeekHigh") or (float(reihe[reihe.index >= reihe.index[-1] - pd.Timedelta(days=365)].max())
+                                         if len(reihe) else None)
     div = i.get("trailingAnnualDividendYield")
     zeilen.append({
         "Name": i.get("longName") or i.get("shortName") or t, "Ticker": t, "Kurs": z.kurs,
@@ -62,6 +64,9 @@ for t in wl:
         "3 Monate": z.verlauf,
     })
 tab = pd.DataFrame(zeilen)
+for spalte in ["Kurs", "Heute", "1 Monat", "Seit 1.1.", "1 Jahr", "Abstand 52-W-Hoch", "KGV", "KGV erw.",
+               "Div.-Rendite", "Börsenwert (Mrd.)"]:
+    tab[spalte] = pd.to_numeric(tab[spalte], errors="coerce")
 prozent = {s: st.column_config.NumberColumn(s, format="%+.1f %%") for s in
            ["Heute", "1 Monat", "Seit 1.1.", "1 Jahr", "Abstand 52-W-Hoch"]}
 auswahl = st.dataframe(

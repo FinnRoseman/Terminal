@@ -45,7 +45,12 @@ else:
     filter_lokal = {"kgv": max_kgv, "kbv": max_kbv, "div": min_div}
 
 if roh.empty:
-    st.warning("Keine Treffer oder Yahoo hat die Suche gerade abgelehnt." + (f" ({fehler})" if fehler else ""))
+    if "401" in fehler or "Unauthorized" in fehler:
+        st.warning("Yahoo lässt den Screener von diesem Server aus gerade nicht zu (Fehler 401, fehlende Anmeldung "
+                   "bei Yahoo). Das betrifft nur Screener, Optionsketten und Analystenschätzungen. Ein Neustart der "
+                   "App unter „Manage app“ → „Reboot app“ behebt das oft.")
+    else:
+        st.warning("Keine Treffer oder Yahoo hat die Suche gerade abgelehnt." + (f" ({fehler})" if fehler else ""))
     st.stop()
 
 

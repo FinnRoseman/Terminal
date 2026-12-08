@@ -82,8 +82,13 @@ def kennzahlen(serie: pd.Series, ticker: str = "", name: str = "", art: str = "i
     z.tag = _veraenderung(z.kurs, float(s.iloc[-2]) if len(s) > 1 else None, art)
 
     def stand(tage: int) -> Optional[float]:
-        vorher = s[s.index <= letzte - pd.Timedelta(days=tage)]
-        return float(vorher.iloc[-1]) if len(vorher) else None
+        ziel = letzte - pd.Timedelta(days=tage)
+        vorher = s[s.index <= ziel]
+        if len(vorher):
+            return float(vorher.iloc[-1])
+        # Reihe beginnt knapp nach dem Stichtag (z. B. Abruf genau über ein Jahr): ersten Wert nehmen
+        kurz_danach = s[s.index <= ziel + pd.Timedelta(days=7)]
+        return float(kurz_danach.iloc[0]) if len(kurz_danach) else None
 
     z.monat = _veraenderung(z.kurs, stand(30), art)
     z.jahr = _veraenderung(z.kurs, stand(365), art)

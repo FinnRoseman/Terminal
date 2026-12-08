@@ -85,7 +85,9 @@ with kette_tab:
     tk = c[0].text_input("Ticker (US-Börsen)", value="AAPL", key="tt_kette_ticker").strip().upper()
     termine = daten.options_termine(tk) if tk else []
     if not termine:
-        st.info("Für diesen Ticker liefert Yahoo keine Optionskette. Optionsdaten gibt es dort fast nur für US-Werte.")
+        st.info("Für diesen Ticker liefert Yahoo gerade keine Optionskette. Optionsdaten gibt es dort fast nur für "
+                "US-Werte. Fehlt sie auch bei großen US-Werten wie AAPL, lässt Yahoo die Abfrage von diesem Server aus "
+                "gerade nicht zu; ein Neustart der App unter „Manage app“ → „Reboot app“ hilft oft.")
     else:
         termin = c[1].selectbox("Verfall", termine, key="tt_kette_termin")
         calls, puts = daten.optionskette(tk, termin)

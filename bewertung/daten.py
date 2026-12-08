@@ -580,7 +580,8 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
         beta, index = beta_schaetzen(yf, ticker, f.waehrung)
         if beta is not None:
             f.beta = round(beta, 2)
-            f.hinweise.append(f"Beta geschätzt aus zwei Jahren Wochenrenditen gegen {index}: {f.beta:.2f}.")
+            beta_text = f"{f.beta:.2f}".replace(".", ",")
+            f.hinweise.append(f"Beta geschätzt aus zwei Jahren Wochenrenditen gegen {index}: {beta_text}.")
     if f.beta is None:
         f.hinweise.append("Kein Beta verfügbar – es wird 1,0 angenommen.")
     if f.waehrung != f.fin_waehrung:
