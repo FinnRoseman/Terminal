@@ -1,0 +1,19 @@
+[theme]
+base = "light"
+primaryColor = "#14284B"
+backgroundColor = "#F5F6F8"
+secondaryBackgroundColor = "#E9EDF2"
+textColor = "#1E2633"
+linkColor = "#14284B"
+borderColor = "#D5DBE3"
+showWidgetBorder = true
+baseRadius = "6px"
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap"
+headingFont = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap"
+
+[global]
+# Eingaben bleiben beim Seitenwechsel erhalten (terminal/zustand.py); die zugehörige Warnung ist dann überflüssig.
+disableWidgetStateDuplicationWarning = true
+
+[browser]
+gatherUsageStats = false
