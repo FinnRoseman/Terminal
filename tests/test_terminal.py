@@ -154,3 +154,16 @@ def test_nicht_setzbare_widgets_werden_nicht_erhalten():
         assert not zustand.soll_erhalten(key), f"{name}: Schlüssel {key} würde zurückgeschrieben"
     assert zustand.soll_erhalten("w_in_AAPL") and zustand.soll_erhalten("ab_a_rf")
     assert not zustand.soll_erhalten("ab_ed_prog") and not zustand.soll_erhalten("csv_file_uploader")
+
+
+def test_keine_magischen_ausgaben():
+    """Streamlit zeigt jeden alleinstehenden Ausdruck an, der kein Funktionsaufruf ist (z. B. „None“)."""
+    import ast
+    funde = []
+    for datei in sorted((WURZEL / "seiten").glob("*.py")) + [WURZEL / "streamlit_app.py"]:
+        for node in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Expr) and not isinstance(node.value, (ast.Call, ast.Await, ast.Yield)):
+                if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                    continue  # Docstring
+                funde.append(f"{datei.name}:{node.lineno}")
+    assert not funde, f"Alleinstehende Ausdrücke würden angezeigt: {funde}"

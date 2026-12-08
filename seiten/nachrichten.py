@@ -30,7 +30,10 @@ with markt_tab:
         alle, fehlend = [], []
         for name in auswahl or []:
             eintraege = daten.rss(FEEDS[name], name)
-            (alle.extend(eintraege) if eintraege else fehlend.append(name))
+            if eintraege:
+                alle.extend(eintraege)
+            else:
+                fehlend.append(name)
     alt = datetime(1970, 1, 1, tzinfo=timezone.utc)
     alle.sort(key=lambda e: e.get("zeit") or alt, reverse=True)
     if alle:
