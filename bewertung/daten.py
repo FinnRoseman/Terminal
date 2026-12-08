@@ -328,13 +328,60 @@ def _suche(yf, ticker: str) -> dict:
     return {}
 
 
+_KENNZAHLEN = {"Trailing P/E": "trailingPE", "Forward P/E": "forwardPE", "Price/Book": "priceToBook",
+               "Enterprise Value/Revenue": "enterpriseToRevenue", "Enterprise Value/EBITDA": "enterpriseToEbitda",
+               "Market Cap": "marketCap", "Enterprise Value": "enterpriseValue"}
+
+
+def _kennzahlen(tk) -> dict:
+    """KGV, KBV, EV-Multiples über die Zeitreihen-Schnittstelle (funktioniert auch ohne Yahoo-Anmeldung)."""
+    fn = getattr(tk, "get_valuation_measures", None)
+    if fn is None:
+        return {}
+    df = _sicher(lambda: fn(freq="quarterly", periods=0))
+    if df is None or getattr(df, "empty", True) or "Current" not in getattr(df, "columns", []):
+        return {}
+    out = {}
+    for label, schluessel in _KENNZAHLEN.items():
+        if label in df.index:
+            v = df.loc[label, "Current"]
+            if v is not None and not (isinstance(v, float) and math.isnan(v)):
+                out[schluessel] = float(v)
+    return out
+
+
 def ersatz_info(tk, yf, ticker: str) -> dict:
-    """Stammdaten-Ersatz, wenn Yahoos Stammdaten-Abfrage scheitert: Kursdaten (fast_info) plus Yahoo-Suche."""
+    """Stammdaten-Ersatz, wenn Yahoos Stammdaten-Abfrage scheitert: Kursdaten (fast_info), Yahoo-Suche und
+    Bewertungskennzahlen aus der Zeitreihen-Schnittstelle."""
     info = _fast_info(tk)
     if not info:
         return {}
     info.update(_suche(yf, ticker))
+    for k, v in _kennzahlen(tk).items():
+        info.setdefault(k, v)
     return info
+
+
+# Vergleichsindex für ein geschätztes Beta, nach Handelswährung
+BETA_INDEX = {"USD": "^GSPC", "EUR": "^STOXX50E", "GBP": "^FTSE", "CHF": "^SSMI", "DKK": "^OMXC25", "SEK": "^OMX",
+              "JPY": "^N225", "HKD": "^HSI", "CAD": "^GSPTSE", "AUD": "^AXJO"}
+
+
+def beta_schaetzen(yf, ticker: str, waehrung: str) -> tuple:
+    """Beta aus zwei Jahren Wochenrenditen gegen den passenden Leitindex. Gibt (Beta, Index) oder (None, Index)."""
+    index = BETA_INDEX.get(waehrung, "^GSPC")
+    df = _sicher(lambda: yf.download([ticker, index], period="2y", interval="1wk", progress=False,
+                                     auto_adjust=True, group_by="column", threads=False))
+    if df is None or len(df) == 0:
+        return None, index
+    try:
+        kurse = df["Close"] if "Close" in df.columns.get_level_values(0) else df.xs("Close", axis=1, level=1)
+        r = kurse[[ticker, index]].pct_change(fill_method=None).dropna()
+    except Exception:
+        return None, index
+    if len(r) < 52 or r[index].var() == 0:
+        return None, index
+    return float(r[ticker].cov(r[index]) / r[index].var()), index
 
 
 def _fast_info(tk) -> dict:
@@ -370,9 +417,9 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
             f.unvollstaendig = not info.get("sector")
             if info.get("sector"):
                 f.hinweise.append("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name und Branche stammen "
-                                  "aus der Yahoo-Suche, Kurs und Aktienanzahl aus den Kursdaten. Beta und "
-                                  "Analystenschätzungen fehlen, dafür gelten Standardwerte (Beta 1,0, Wachstum aus "
-                                  "der Historie).")
+                                  "aus der Yahoo-Suche, Kurs und Aktienanzahl aus den Kursdaten, das Beta wird aus "
+                                  "den Kursen geschätzt. Analystenschätzungen fehlen, das Wachstum kommt deshalb aus "
+                                  "der Historie.")
             else:
                 f.hinweise.append("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, "
                                   "Analystenschätzungen). Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist "
@@ -529,6 +576,11 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
     pflicht = {"Umsatz": f.umsatz, "EBIT": f.ebit, "Nettoergebnis": f.nettoergebnis,
                "Operativer Cashflow": f.cfo, "Eigenkapital": f.eigenkapital, "Aktienanzahl": f.aktien or None}
     f.fehlend = [k for k, v in pflicht.items() if v is None]
+    if f.beta is None and getattr(yf, "download", None) is not None:
+        beta, index = beta_schaetzen(yf, ticker, f.waehrung)
+        if beta is not None:
+            f.beta = round(beta, 2)
+            f.hinweise.append(f"Beta geschätzt aus zwei Jahren Wochenrenditen gegen {index}: {f.beta:.2f}.")
     if f.beta is None:
         f.hinweise.append("Kein Beta verfügbar – es wird 1,0 angenommen.")
     if f.waehrung != f.fin_waehrung:

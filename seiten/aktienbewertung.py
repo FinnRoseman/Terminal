@@ -289,9 +289,9 @@ with kopf:
                    "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
                    + (f" Fehlermeldung von Yahoo: {yahoo_fehler}" if yahoo_fehler else ""))
     elif getattr(f, "ersatzdaten", False):
-        st.info("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name und Branche kommen deshalb aus der "
-                "Yahoo-Suche. Beta und Analystenschätzungen fehlen, dafür gelten Standardwerte. Die Bewertung ist "
-                "trotzdem vollständig; prüf bei Bedarf Beta und Wachstum im Reiter Annahmen.")
+        st.info("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name, Branche und Multiples kommen deshalb "
+                "aus Ersatzquellen von Yahoo, das Beta wird aus den Kursen geschätzt. Nur Analystenschätzungen fehlen; "
+                "das Wachstum kommt aus der Historie. Prüf es bei Bedarf im Reiter Annahmen.")
     html(d.kopf_html(f, e, ann.sicherheitsmarge))
     html(d.felder_html(
         d.methodenmix_html(e, GEWICHTE[typ], gewichte, typ != typ_erkannt, w),

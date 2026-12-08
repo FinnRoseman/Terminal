@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from .daten import Firmendaten
+from .daten import Firmendaten, ersatz_info
 
 # Branchenbezeichnungen wie bei Yahoo Finance -> Vergleichsunternehmen (USA + Europa + Asien)
 BRANCHEN_PEERS = {
@@ -78,11 +78,13 @@ def peer_vorschlag(f: Firmendaten, anzahl: int = 6) -> list:
 def _eine_peer(yf, ticker: str) -> dict:
     zeile = {"Ticker": ticker, "Name": ticker, "Börsenwert (Mrd.)": None, "Währung": "",
              "EV/Umsatz": None, "EV/EBITDA": None, "KGV": None, "KGV erw.": None, "KBV": None, "Status": "ok"}
+    tk = yf.Ticker(ticker)
     try:
-        info = yf.Ticker(ticker).info or {}
-    except Exception as e:  # Netzwerk- oder Tickerfehler
-        zeile["Status"] = f"Fehler: {type(e).__name__}"
-        return zeile
+        info = tk.info or {}
+    except Exception:  # Netzwerk- oder Tickerfehler: Ersatz versuchen
+        info = {}
+    if not (info.get("marketCap") or info.get("regularMarketPrice") or info.get("currentPrice")):
+        info = ersatz_info(tk, yf, ticker)
     if not info or not (info.get("marketCap") or info.get("regularMarketPrice") or info.get("currentPrice")):
         zeile["Status"] = "keine Daten"
         return zeile

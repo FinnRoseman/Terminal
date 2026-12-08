@@ -1,6 +1,8 @@
 """Datenaufbereitung, Typ-Erkennung und Gesamtbewertung mit nachgebildeten yfinance-Daten."""
 import types
 
+import pandas as pd
+
 import pytest
 
 import fake_yf
@@ -102,3 +104,27 @@ def test_yahoo_sperre_ersatz_ueber_suche(monkeypatch):
     assert f.name == "Apple Inc." and f.sektor == "Technology" and f.branche == "Consumer Electronics"
     assert "Too Many Requests" in f.yahoo_fehler
     assert any("Fehlermeldung von Yahoo" in h for h in f.hinweise)
+
+
+def test_peer_ersatz_und_beta_schaetzung():
+    import numpy as np
+    from bewertung.daten import beta_schaetzen
+    from bewertung.peers import lade_peer_multiples
+
+    class Kennzahlen(_GesperrterTicker):
+        def get_valuation_measures(self, freq="quarterly", periods=5):
+            idx = ["Market Cap", "Trailing P/E", "Forward P/E", "Price/Book", "Enterprise Value/EBITDA"]
+            return pd.DataFrame({"Current": [3.0e12, 30.0, 27.5, 45.0, 22.0]}, index=idx)
+
+    peers = lade_peer_multiples(["MSFT"], yf_modul=types.SimpleNamespace(Ticker=Kennzahlen))
+    z = peers.iloc[0]
+    assert z["Status"] == "ok" and z["KGV"] == 30.0 and z["EV/EBITDA"] == 22.0 and z["KBV"] == 45.0
+
+    idx = pd.date_range("2024-12-01", periods=110, freq="W")
+    rng = np.random.default_rng(1)
+    markt = rng.normal(0, 0.02, len(idx)).cumsum()
+    aktie = 1.5 * markt + rng.normal(0, 0.002, len(idx)).cumsum()
+    df = pd.DataFrame(np.exp(np.c_[aktie, markt]), index=idx,
+                      columns=pd.MultiIndex.from_product([["Close"], ["X", "^GSPC"]]))
+    beta, index = beta_schaetzen(types.SimpleNamespace(download=lambda *a, **k: df), "X", "USD")
+    assert index == "^GSPC" and 1.2 < beta < 1.8
