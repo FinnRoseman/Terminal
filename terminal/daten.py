@@ -5,6 +5,9 @@ Quellen: Yahoo Finance (yfinance), FRED (St. Louis Fed), EZB-Datenportal, RSS-Fe
 from __future__ import annotations
 
 import importlib
+import logging
+import sys
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
@@ -21,6 +24,46 @@ KOPF = {"User-Agent": "Mozilla/5.0 (Finanzterminal; https://github.com/FinnRosem
 
 def _yf():
     return importlib.import_module("yfinance")
+
+
+# ----------------------------------------------------------------------------
+# Fehlersuche: Warnungen von yfinance mitschreiben (z. B. „Invalid Crumb“, „curl_cffi not available“)
+# ----------------------------------------------------------------------------
+class _Puffer(logging.Handler):
+    def __init__(self):
+        super().__init__(level=logging.WARNING)
+        self.eintraege = deque(maxlen=15)
+
+    def emit(self, record):
+        try:
+            self.eintraege.append(f"{record.levelname}: {record.getMessage()}"[:300])
+        except Exception:
+            pass
+
+
+_log = logging.getLogger("yfinance")
+_PUFFER = next((h for h in _log.handlers if isinstance(h, _Puffer)), None)
+if _PUFFER is None:
+    _PUFFER = _Puffer()
+    _log.addHandler(_PUFFER)
+
+
+def diagnose() -> dict:
+    """Technische Angaben, die bei einer Yahoo-Sperre helfen, die Ursache zu finden."""
+    out = {"Python": sys.version.split()[0]}
+    try:
+        yf = _yf()
+        out["yfinance"] = getattr(yf, "__version__", "unbekannt")
+        http = importlib.import_module("yfinance._http")
+        out["curl_cffi aktiv (Browser-Tarnung)"] = bool(getattr(http, "HAS_CURL_CFFI", False))
+    except Exception as e:
+        out["yfinance"] = f"Fehler: {e}"
+    try:
+        out["curl_cffi"] = importlib.import_module("curl_cffi").__version__
+    except Exception as e:
+        out["curl_cffi"] = f"nicht ladbar: {type(e).__name__}: {e}"[:200]
+    out["Letzte Meldungen von yfinance"] = list(_PUFFER.eintraege) or ["keine"]
+    return out
 
 
 # ----------------------------------------------------------------------------

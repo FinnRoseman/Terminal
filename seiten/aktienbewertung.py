@@ -288,6 +288,11 @@ with kopf:
                    "Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. "
                    "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
                    + (f" Fehlermeldung von Yahoo: {yahoo_fehler}" if yahoo_fehler else ""))
+    if ohne_stammdaten(f) or getattr(f, "ersatzdaten", False):
+        with st.expander("Technische Details für die Fehlersuche"):
+            st.json(td.diagnose())
+    if ohne_stammdaten(f):
+        pass
     elif getattr(f, "ersatzdaten", False):
         st.info("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name, Branche und Multiples kommen deshalb "
                 "aus Ersatzquellen von Yahoo, das Beta wird aus den Kursen geschätzt. Nur Analystenschätzungen fehlen; "
