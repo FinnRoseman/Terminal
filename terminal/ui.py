@@ -35,7 +35,7 @@ font-size:1.28rem;letter-spacing:-.005em;color:#fff;pointer-events:none}
 .stApp h1{font-stretch:78%;font-weight:800;color:#14284B;letter-spacing:-.01em}
 
 /* Kursband: randlos über die ganze Breite, direkt unter der Kopfleiste */
-.tt-band{position:relative;overflow:hidden;background:#14284B;margin:-1.6rem calc(-1 * var(--tt-rand)) 2rem;
+.tt-band{position:relative;overflow:hidden;background:#14284B;margin:0 calc(-1 * var(--tt-rand)) 2rem;
 border-top:1px solid rgba(255,255,255,.06);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
 .tt-band .spur{display:flex;width:max-content;animation:tt-lauf 70s linear infinite}
 .tt-band:hover .spur{animation-play-state:paused}
