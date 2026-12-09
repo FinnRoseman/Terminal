@@ -381,7 +381,9 @@ def beta_schaetzen(yf, ticker: str, waehrung: str) -> tuple:
         return None, index
     if len(r) < 52 or r[index].var() == 0:
         return None, index
-    return float(r[ticker].cov(r[index]) / r[index].var()), index
+    roh = float(r[ticker].cov(r[index]) / r[index].var())
+    # Angepasstes Beta nach Blume (zieht Schätzwerte Richtung 1,0), wie bei Finanzdatendiensten üblich
+    return 0.67 * roh + 0.33, index
 
 
 def _fast_info(tk) -> dict:
@@ -581,7 +583,8 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
         if beta is not None:
             f.beta = round(beta, 2)
             beta_text = f"{f.beta:.2f}".replace(".", ",")
-            f.hinweise.append(f"Beta geschätzt aus zwei Jahren Wochenrenditen gegen {index}: {beta_text}.")
+            f.hinweise.append(f"Beta geschätzt aus zwei Jahren Wochenrenditen gegen {index} und angepasst "
+                              f"(0,67 × Rohwert + 0,33): {beta_text}.")
     if f.beta is None:
         f.hinweise.append("Kein Beta verfügbar – es wird 1,0 angenommen.")
     if f.waehrung != f.fin_waehrung:

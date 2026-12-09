@@ -127,4 +127,4 @@ def test_peer_ersatz_und_beta_schaetzung():
     df = pd.DataFrame(np.exp(np.c_[aktie, markt]), index=idx,
                       columns=pd.MultiIndex.from_product([["Close"], ["X", "^GSPC"]]))
     beta, index = beta_schaetzen(types.SimpleNamespace(download=lambda *a, **k: df), "X", "USD")
-    assert index == "^GSPC" and 1.2 < beta < 1.8
+    assert index == "^GSPC" and 1.1 < beta < 1.5  # angepasst: 0,67 × ~1,5 + 0,33
