@@ -55,6 +55,7 @@ border-top:1px solid rgba(255,255,255,.06);box-shadow:inset 0 -1px 0 rgba(0,0,0,
 .tt-abschnitt{font-stretch:82%;font-weight:760;font-size:1.05rem;color:#14284B;margin:.2rem 0 .4rem;
 padding-top:.6rem;border-top:1px solid #EDF0F4}
 .st-key-bt_panel .tt-abschnitt:first-of-type{border-top:0;padding-top:0}
+.tt-feldtitel{font-weight:700;font-size:.92rem;color:#1E2633;margin-bottom:.25rem}
 .st-key-bt_go_knopf button{min-height:2.9rem;font-size:1.02rem;font-weight:700;letter-spacing:.01em}
 
 /* Seitenkopf */

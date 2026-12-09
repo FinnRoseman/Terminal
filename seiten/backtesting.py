@@ -269,8 +269,7 @@ with _einstellungen:
     _tab_pos = st.container()
     st.markdown('<div class="ab tt-abschnitt">Gewichte und Details je Position</div>', unsafe_allow_html=True)
     _tab_details = st.container()
-    st.markdown('<div class="ab tt-abschnitt">Benchmark, Zeitraum, Kapital und Rebalancing</div>',
-                unsafe_allow_html=True)
+    st.markdown('<div class="ab tt-abschnitt">Benchmark und Rahmen</div>', unsafe_allow_html=True)
     _tab_bench = st.container()
 _go_bereich = st.container()
 _p1, _p2 = _tab_pos.columns([2, 3], gap="large")
@@ -437,8 +436,8 @@ def get_rf_rate():
 risk_free_rate = get_rf_rate()
 
 # --- 2. DESIGN ---
-_b1, _b2, _b3, _b4 = _tab_bench.columns([1.5, 1, 1, 1], gap="large")
-_b1.markdown("##### Benchmarkauswahl")
+_b1, _b2, _b3, _b4 = _tab_bench.columns([1.5, 1, 1, 1.2], gap="large")
+_b1.markdown('<div class="ab tt-feldtitel">Benchmarkauswahl</div>', unsafe_allow_html=True)
 def clear_custom_input():
     if "custom_bench_input" in st.session_state:
         st.session_state["custom_bench_input"] = ""
@@ -476,7 +475,7 @@ else:
         _b1.info("Bitte einen Benchmark-Ticker eingeben.")
         st.stop()
 
-_b2.markdown("##### Zeitraumauswahl")
+_b2.markdown('<div class="ab tt-feldtitel">Zeitraumauswahl</div>', unsafe_allow_html=True)
 zeitraum_optionen = {
     "1 Jahr": "1y",
     "3 Jahre": "3y",
@@ -487,10 +486,10 @@ zeitraum_optionen = {
 ausgewaehlter_zeitraum = _b2.selectbox("Zeitraum", list(zeitraum_optionen.keys()), index=2, key="bt_zeitraum")
 period_yf = zeitraum_optionen[ausgewaehlter_zeitraum]
 
-_b3.markdown("##### Kapitalauswahl")
+_b3.markdown('<div class="ab tt-feldtitel">Kapitalauswahl</div>', unsafe_allow_html=True)
 startkapital = _b3.number_input("Startkapital (€)", value=0, min_value=0, step=1000, key="mein_kapital")
 
-_b4.markdown("##### Rebalancing")
+_b4.markdown('<div class="ab tt-feldtitel">Rebalancing</div>', unsafe_allow_html=True)
 rebalance_active = _b4.checkbox("Jährliches Rebalancing", value=False, key="bt_rebalance")
 
 zuordnung = dict(zip(ticker_liste, anteile_orig))
