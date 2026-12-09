@@ -15,18 +15,31 @@ from bewertung.design import zahl
 esc = html.escape
 
 CSS = """<style>
-/* Navigation oben */
-[data-testid="stHeader"]{background:rgba(245,246,248,.92);backdrop-filter:blur(6px);border-bottom:1px solid #D5DBE3}
-[data-testid="stSidebar"]{background:#EEF1F5;border-right:1px solid #D5DBE3}
-[data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{font-stretch:82%;color:#14284B}
+/* Ganze Bildschirmbreite statt mittiger Spalte */
+:root{--tt-rand:2.25rem}
+.block-container,[data-testid="stMainBlockContainer"]{max-width:none !important;padding-left:var(--tt-rand) !important;
+padding-right:var(--tt-rand) !important}
+@media (max-width:640px){:root{--tt-rand:1rem}}
+
+/* Dunkle Kopfleiste mit Wortmarke; geht nahtlos ins Kursband über */
+[data-testid="stHeader"]{background:#14284B;border-bottom:1px solid rgba(255,255,255,.08)}
+[data-testid="stHeader"]::before{content:"Finanzterminal";position:absolute;left:var(--tt-rand);top:50%;
+transform:translateY(-50%);font-family:'Archivo',system-ui,sans-serif;font-stretch:76%;font-weight:800;
+font-size:1.28rem;letter-spacing:-.005em;color:#fff;pointer-events:none}
+[data-testid="stToolbar"]{padding-left:calc(var(--tt-rand) + 10.5rem)}
+[data-testid="stTopNavSection"],[data-testid="stTopNavSection"] p{color:#DCE4F0 !important;font-weight:600}
+[data-testid="stTopNavSection"]:hover,[data-testid="stTopNavSection"][aria-expanded="true"]{background:rgba(255,255,255,.09) !important}
+[data-testid="stTopNavSection"] svg,[data-testid="stMainMenuButton"] svg{color:#DCE4F0;fill:currentColor}
+[data-testid="stTopNavLink"],[data-testid="stTopNavLink"] p{color:#DCE4F0 !important}
+@media (max-width:640px){[data-testid="stHeader"]::before{display:none}[data-testid="stToolbar"]{padding-left:0}}
 .stApp h1{font-stretch:78%;font-weight:800;color:#14284B;letter-spacing:-.01em}
 
-/* Kursband */
-.tt-band{position:relative;overflow:hidden;background:#14284B;border-radius:8px;margin:.2rem 0 1.6rem;
-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+/* Kursband: randlos über die ganze Breite, direkt unter der Kopfleiste */
+.tt-band{position:relative;overflow:hidden;background:#14284B;margin:-1.6rem calc(-1 * var(--tt-rand)) 2rem;
+border-top:1px solid rgba(255,255,255,.06);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
 .tt-band .spur{display:flex;width:max-content;animation:tt-lauf 70s linear infinite}
 .tt-band:hover .spur{animation-play-state:paused}
-.tt-band .el{display:flex;align-items:baseline;gap:.5rem;padding:.62rem 1.4rem;white-space:nowrap;border-right:1px solid rgba(255,255,255,.08)}
+.tt-band .el{display:flex;align-items:baseline;gap:.5rem;padding:.7rem 1.6rem;white-space:nowrap;border-right:1px solid rgba(255,255,255,.08)}
 .tt-band .n{font-size:.8rem;color:#AFC0DA;font-weight:500}
 .tt-band .k{font-size:.92rem;color:#fff;font-weight:650;font-variant-numeric:tabular-nums}
 .tt-band .d{font-size:.8rem;font-weight:650;font-variant-numeric:tabular-nums}
@@ -34,13 +47,23 @@ mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);-webk
 @keyframes tt-lauf{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.tt-band{overflow-x:auto}.tt-band .spur{animation:none}}
 
+/* Flächen: weiße Karten, einheitliche Rundung */
+[data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]){border-radius:10px}
+.st-key-bt_panel{background:#fff;border-radius:10px}
+[data-testid="stExpander"] details{background:#fff;border-radius:8px}
+[data-testid="stDataFrame"]{border-radius:8px}
+.tt-abschnitt{font-stretch:82%;font-weight:760;font-size:1.05rem;color:#14284B;margin:.2rem 0 .4rem;
+padding-top:.6rem;border-top:1px solid #EDF0F4}
+.st-key-bt_panel .tt-abschnitt:first-of-type{border-top:0;padding-top:0}
+.st-key-bt_go_knopf button{min-height:2.9rem;font-size:1.02rem;font-weight:700;letter-spacing:.01em}
+
 /* Seitenkopf */
 .tt-kopf{padding:.4rem 0 1.3rem}
 .tt-kopf .t{font-stretch:74%;font-weight:800;font-size:clamp(2.1rem,4.4vw,3.3rem);line-height:1;color:#14284B;letter-spacing:-.012em}
 .tt-kopf .x{font-size:1rem;color:#5D6878;margin-top:.6rem;max-width:68ch}
 
 /* Kurstabellen */
-.tt-gruppe{background:#fff;border:1px solid #D5DBE3;border-radius:8px;padding:.9rem 1.1rem .5rem;margin-bottom:1.1rem;
+.tt-gruppe{background:#fff;border:1px solid #D5DBE3;border-radius:10px;padding:.9rem 1.1rem .5rem;margin-bottom:1.1rem;
 container-type:inline-size}
 .tt-gruppe .gt{font-stretch:82%;font-weight:760;font-size:1.12rem;color:#14284B;margin-bottom:.35rem}
 .tt-z{display:grid;grid-template-columns:minmax(8.5rem,1.7fr) minmax(5.5rem,1fr) repeat(4,minmax(4.6rem,.9fr)) 6.5rem;
@@ -60,7 +83,7 @@ gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-v
 
 /* Kennzahl-Kacheln (Makro) */
 .tt-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0;margin:.3rem 0 1.4rem;
-background:#fff;border:1px solid #D5DBE3;border-radius:8px}
+background:#fff;border:1px solid #D5DBE3;border-radius:10px}
 .tt-kacheln>div{padding:.9rem 1.1rem;border-left:1px solid #EDF0F4}
 .tt-kacheln>div:first-child{border-left:0}
 .tt-kacheln .l{font-size:.8rem;color:#5D6878}

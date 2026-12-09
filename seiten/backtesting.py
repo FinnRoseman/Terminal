@@ -256,7 +256,24 @@ def parse_csv_to_series(uploaded_file):
 # st.set_page_config(page_title="Portfolio Analyzer", layout="wide")
 
 # --- 1. SETUP ---
-st.sidebar.header("Portfolio Zusammenstellung")
+# Im Finanzterminal stehen die Einstellungen in einem Panel mit Reitern über den Ergebnissen statt in der
+# Seitenleiste. Inhalte und Logik sind unverändert.
+from terminal import ui as _ui
+st.markdown(_ui.kopf_html("Portfolio Backtest Dashboard",
+                          "Stell dein Portfolio zusammen, wähle Benchmark, Zeitraum und Kapital und starte mit „Go“."),
+            unsafe_allow_html=True)
+# Drei Abschnitte untereinander, alles auf einen Blick (wie vorher in der Seitenleiste)
+_einstellungen = st.container(border=True, key="bt_panel")
+with _einstellungen:
+    st.markdown('<div class="ab tt-abschnitt">Portfolio Zusammenstellung</div>', unsafe_allow_html=True)
+    _tab_pos = st.container()
+    st.markdown('<div class="ab tt-abschnitt">Gewichte und Details je Position</div>', unsafe_allow_html=True)
+    _tab_details = st.container()
+    st.markdown('<div class="ab tt-abschnitt">Benchmark, Zeitraum, Kapital und Rebalancing</div>',
+                unsafe_allow_html=True)
+    _tab_bench = st.container()
+_go_bereich = st.container()
+_p1, _p2 = _tab_pos.columns([2, 3], gap="large")
 if 'widget_eingabe' not in st.session_state:
     st.session_state.widget_eingabe = ""
 def clear_ticker_input():
@@ -272,7 +289,7 @@ if 'csv_uploads' not in st.session_state:
     st.session_state.csv_uploads = {}     
 if 'csv_positionen' not in st.session_state:
     st.session_state.csv_positionen = set() 
-st.sidebar.text_input("Ticker-Symbol eingeben & Enter", key="widget_eingabe", on_change=clear_ticker_input)
+_p1.text_input("Ticker-Symbol eingeben & Enter", key="widget_eingabe", on_change=clear_ticker_input)
 ticker_input = st.session_state.get('ticker_temp', None)
 if ticker_input:
     neuer_t = ticker_input.strip().upper()
@@ -283,8 +300,7 @@ if ticker_input:
     st.rerun()
 
 # --- CSV-UPLOAD FÜR AKTIVE FONDS ---
-st.sidebar.markdown("---")
-with st.sidebar.expander("CSV-Upload"):
+with _p1.expander("CSV-Upload"):
     _csv_file  = st.file_uploader("CSV-Datei", type=["csv"], key="csv_file_uploader")
     _csv_label = st.text_input("Bezeichnung", placeholder="z.B. DWS Akkumula",
                                key="csv_label_input")
@@ -322,7 +338,7 @@ with st.sidebar.expander("CSV-Upload"):
                 st.session_state.run_analysis = False
                 st.rerun()
 
-ticker_liste = st.sidebar.multiselect(
+ticker_liste = _p2.multiselect(
     "Aktive Auswahl:",
     options=st.session_state.meine_ticker,
     default=st.session_state.meine_ticker
@@ -336,8 +352,11 @@ if ticker_liste != st.session_state.ticker_kontrolle:
     
 anteile_orig = []
 fx_map = {}
-for t in ticker_liste:
-      with st.sidebar.expander(f"Einstellungen für {t}"):
+if not ticker_liste:
+    _tab_details.caption("Noch keine Positionen. Füge oben einen Ticker hinzu oder lade eine CSV-Datei.")
+_raster = _tab_details.columns(3, gap="medium") if ticker_liste else []
+for _i, t in enumerate(ticker_liste):
+      with _raster[_i % 3].expander(f"Einstellungen für {t}", expanded=len(ticker_liste) <= 3):
             gewicht = st.number_input(
                 f"Gewicht (%)", 
                 min_value=0.0, max_value=100.0, value=0.0, step=0.1, 
@@ -403,8 +422,7 @@ for t in ticker_liste:
                                    help="Total Expense Ratio des ETFs/Fonds. Für Einzelaktien, Anleihen oder Krypto: 0 lassen.")
             st.session_state[f"ter_val_{t}"] = _ter
 
-st.sidebar.markdown("---")
-go_button = st.sidebar.button("Go", use_container_width=True)
+go_button = _go_bereich.button("Go", type="primary", use_container_width=True, key="bt_go_knopf")
 if go_button:
     st.session_state.run_analysis = True
 
@@ -419,11 +437,12 @@ def get_rf_rate():
 risk_free_rate = get_rf_rate()
 
 # --- 2. DESIGN ---
-st.sidebar.header("Benchmarkauswahl")
+_b1, _b2, _b3, _b4 = _tab_bench.columns([1.5, 1, 1, 1], gap="large")
+_b1.markdown("##### Benchmarkauswahl")
 def clear_custom_input():
     if "custom_bench_input" in st.session_state:
         st.session_state["custom_bench_input"] = ""
-modus = st.sidebar.radio(
+modus = _b1.radio(
     "Benchmark",
     ["Standardauswahl", "Individuelle Auswahl"],
     key="bench_mode",
@@ -438,14 +457,14 @@ if modus == "Standardauswahl":
         "20/80 (LifeStrategy 20% Equity)": "V20A.DE",
         "0/100 (Global Bonds)": "EUNA.DE"
     }
-    auswahl = st.sidebar.selectbox(
+    auswahl = _b1.selectbox(
         "Index wählen",
         options=list(bench_optionen.keys()),
         key="standard_bench_select"
     )
     benchmark = bench_optionen[auswahl]
 else:
-    custom_ticker = st.sidebar.text_input(
+    custom_ticker = _b1.text_input(
         "Ticker eingeben:",
         value="",
         placeholder="Ticker hier tippen...",
@@ -454,10 +473,10 @@ else:
     if custom_ticker:
         benchmark = custom_ticker
     else:
-        st.sidebar.info("Bitte einen Benchmark-Ticker eingeben.")
+        _b1.info("Bitte einen Benchmark-Ticker eingeben.")
         st.stop()
 
-st.sidebar.header("Zeitraumauswahl")
+_b2.markdown("##### Zeitraumauswahl")
 zeitraum_optionen = {
     "1 Jahr": "1y",
     "3 Jahre": "3y",
@@ -465,17 +484,16 @@ zeitraum_optionen = {
     "10 Jahre": "10y",
     "20 Jahre": "20y"
 }
-ausgewaehlter_zeitraum = st.sidebar.selectbox("Zeitraum", list(zeitraum_optionen.keys()), index=2, key="bt_zeitraum")
+ausgewaehlter_zeitraum = _b2.selectbox("Zeitraum", list(zeitraum_optionen.keys()), index=2, key="bt_zeitraum")
 period_yf = zeitraum_optionen[ausgewaehlter_zeitraum]
 
-st.sidebar.header("Kapitalauswahl")
-startkapital = st.sidebar.number_input("Startkapital (€)", value=0, min_value=0, step=1000, key="mein_kapital")
+_b3.markdown("##### Kapitalauswahl")
+startkapital = _b3.number_input("Startkapital (€)", value=0, min_value=0, step=1000, key="mein_kapital")
 
-st.sidebar.header("Rebalancing")
-rebalance_active = st.sidebar.checkbox("Jährliches Rebalancing", value=False, key="bt_rebalance")
+_b4.markdown("##### Rebalancing")
+rebalance_active = _b4.checkbox("Jährliches Rebalancing", value=False, key="bt_rebalance")
 
 zuordnung = dict(zip(ticker_liste, anteile_orig))
-st.title("Portfolio Backtest Dashboard")
 st.markdown("""
 <style>
     :root {

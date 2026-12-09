@@ -90,7 +90,7 @@ def kurse(tickers, period: str = "1y", interval: str = "1d") -> pd.DataFrame:
         return pd.DataFrame()
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def _info(ticker: str) -> dict:
     yf = _yf()
     tk = yf.Ticker(ticker)
@@ -125,7 +125,7 @@ def ohne_stammdaten(firma) -> bool:
     return bool(getattr(firma, "unvollstaendig", False)) or (firma.name == firma.ticker and not firma.sektor)
 
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def peers_laden(tickers: tuple):
     return lade_peer_multiples(list(tickers))
 

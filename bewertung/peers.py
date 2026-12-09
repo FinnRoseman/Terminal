@@ -79,12 +79,16 @@ def _eine_peer(yf, ticker: str) -> dict:
     zeile = {"Ticker": ticker, "Name": ticker, "Börsenwert (Mrd.)": None, "Währung": "",
              "EV/Umsatz": None, "EV/EBITDA": None, "KGV": None, "KGV erw.": None, "KBV": None, "Status": "ok"}
     tk = yf.Ticker(ticker)
-    try:
-        info = tk.info or {}
-    except Exception:  # Netzwerk- oder Tickerfehler: Ersatz versuchen
-        info = {}
-    if not (info.get("marketCap") or info.get("regularMarketPrice") or info.get("currentPrice")):
-        info = ersatz_info(tk, yf, ticker)
+    # Zuerst Quellen ohne Yahoo-Anmeldung (Kursdaten, Suche, Bewertungskennzahlen). Die Stammdaten-Abfrage
+    # braucht eine Anmeldung, die Yahoo Cloud-Servern bei vielen Abfragen sperrt – sie dient nur als Rückfall.
+    info = ersatz_info(tk, yf, ticker)
+    if not (info.get("marketCap") and (info.get("trailingPE") or info.get("enterpriseToEbitda"))):
+        try:
+            voll = tk.info or {}
+        except Exception:  # Netzwerk- oder Tickerfehler
+            voll = {}
+        if voll.get("marketCap") or voll.get("regularMarketPrice") or voll.get("currentPrice"):
+            info = voll
     if not info or not (info.get("marketCap") or info.get("regularMarketPrice") or info.get("currentPrice")):
         zeile["Status"] = "keine Daten"
         return zeile
