@@ -11,7 +11,7 @@ from terminal import daten, depot, speicher, ui, zustand
 
 
 def eur(x, d: int = 0) -> str:
-    return "–" if x is None else f"{zahl(x, d)} €"
+    return "–" if x is None or pd.isna(x) else f"{zahl(x, d)} €"
 
 
 st.markdown(ui.kopf_html("Mein Depot", "Deine echten Positionen mit Kaufkursen. Von hier übernimmst du das Depot mit "
@@ -23,7 +23,8 @@ st.markdown(ui.kopf_html("Mein Depot", "Deine echten Positionen mit Kaufkursen. 
 # ----------------------------------------------------------------------------
 st.markdown('<div class="tt-abschnitt">Deine Käufe</div>', unsafe_allow_html=True)
 st.caption("Eine Zeile je Kauf, Kurs in Euro je Stück. Mehrere Käufe derselben Aktie einfach untereinander, Sparpläne "
-           "gern je Monat oder Jahr zusammengefasst. Nach einem Verkauf die verkauften Stücke hier abziehen. "
+           "gern je Monat oder Jahr zusammengefasst. Nach einem Verkauf die verkauften Stücke hier abziehen; ganze "
+           "Zeilen löschst du, indem du sie links markierst und Entf drückst. "
            "Ticker wie bei Yahoo, z. B. SAP.DE, EUNL.DE, NOVO-B.CO oder AAPL."
            + ("" if speicher.verfuegbar() else " Achtung: Dein Browser lässt das Speichern gerade nicht zu."))
 
