@@ -42,7 +42,7 @@ class _Puffer(logging.Handler):
 
 
 _log = logging.getLogger("yfinance")
-_PUFFER = next((h for h in _log.handlers if isinstance(h, _Puffer)), None)
+_PUFFER = next((h for h in _log.handlers if type(h).__name__ == "_Puffer"), None)  # auch nach Neuladen des Moduls
 if _PUFFER is None:
     _PUFFER = _Puffer()
     _log.addHandler(_PUFFER)

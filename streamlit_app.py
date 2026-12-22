@@ -4,9 +4,34 @@ Start lokal:  streamlit run streamlit_app.py
 """
 from __future__ import annotations
 
-import streamlit as st
+import os
+import sys
 
-from bewertung import design as d
+# Nach einem Update auf Streamlit Cloud liegen neue Dateien auf der Platte, eigene Module können aber noch in der
+# alten Fassung im Speicher stecken (Folge: AttributeError bei neuen Funktionen). Hat sich eine Datei in terminal/
+# oder bewertung/ geändert, werden diese Module deshalb frisch geladen.
+_WURZEL = os.path.dirname(os.path.abspath(__file__))
+
+
+def _stand() -> float:
+    neuester = 0.0
+    for ordner in ("terminal", "bewertung"):
+        pfad = os.path.join(_WURZEL, ordner)
+        for datei in os.listdir(pfad):
+            if datei.endswith(".py"):
+                neuester = max(neuester, os.path.getmtime(os.path.join(pfad, datei)))
+    return neuester
+
+
+_aktuell = _stand()
+if getattr(sys, "_finanzterminal_stand", None) not in (None, _aktuell):
+    for _name in [n for n in list(sys.modules) if n.split(".")[0] in ("terminal", "bewertung")]:
+        del sys.modules[_name]
+sys._finanzterminal_stand = _aktuell
+
+import streamlit as st  # noqa: E402
+
+from bewertung import design as d  # noqa: E402
 from terminal import daten, markt, speicher, ui, zustand
 
 st.set_page_config(page_title="Finanzterminal", page_icon="📊", layout="wide")
