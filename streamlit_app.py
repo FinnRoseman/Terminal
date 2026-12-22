@@ -32,6 +32,7 @@ seiten = {
         st.Page("seiten/screener.py", title="Screener", icon=":material/filter_alt:"),
     ],
     "Portfolio": [
+        st.Page("seiten/depot.py", title="Mein Depot", icon=":material/account_balance_wallet:"),
         st.Page("seiten/backtesting.py", title="Backtesting", icon=":material/timeline:"),
         st.Page("seiten/depot_check.py", title="Depot-Check", icon=":material/fact_check:"),
     ],

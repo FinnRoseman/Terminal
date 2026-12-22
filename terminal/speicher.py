@@ -1,7 +1,7 @@
 """Speichert ausgewählte Eingaben dauerhaft im Browser (localStorage), damit sie nach dem Neuladen wieder da sind.
 
-Gespeichert wird nur auf dem Gerät, in dem Browser, mit dem du das Terminal öffnest: die Watchlist, die
-Steuer-Einstellungen, die Käufe im Steuerrechner und die ETF-Zuordnungen im Klumpenrisiko-Check.
+Gespeichert wird nur auf dem Gerät, in dem Browser, mit dem du das Terminal öffnest: die Watchlist, Mein Depot,
+die Steuer-Einstellungen, die Käufe im Steuerrechner und die ETF-Zuordnungen im Klumpenrisiko-Check.
 
 Ablauf:
 1. Im ersten Durchlauf einer Sitzung liest eine kleine Komponente (browser_speicher/index.html) den gespeicherten
@@ -18,9 +18,9 @@ import os
 from datetime import date, datetime
 
 SCHLUESSEL = "finanzterminal.v1"
-LISTEN = ("watchlist", "steuer_kaeufe")  # Session-State-Einträge, die als Ganzes gespeichert werden
+LISTEN = ("watchlist", "steuer_kaeufe", "depot_kaeufe")  # Session-State-Einträge, die als Ganzes gespeichert werden
 PRAEFIXE = ("tt_st_", "tt_kr_")  # Eingabefelder: Steuer-Einstellungen, ETF-Zuordnung im Klumpenrisiko-Check
-ZURUECKSETZEN = {"steuer_kaeufe": ("te_kaeufe_start", "te_kaeufe")}  # abhängige Einträge neu aufbauen
+ZURUECKSETZEN = {"steuer_kaeufe": ("te_kaeufe_start", "te_kaeufe"), "depot_kaeufe": ("te_depot_start", "te_depot")}  # abhängige Einträge neu aufbauen
 
 GELADEN = "_speicher_geladen"
 AUS = "_speicher_aus"
@@ -33,6 +33,8 @@ _komponente = None
 # Reine Logik (testbar)
 # ----------------------------------------------------------------------------
 def _jsonfaehig(wert):
+    if type(wert).__name__ in ("NAType", "NaTType"):  # pandas-Lücken (pd.NA, pd.NaT)
+        return None
     if isinstance(wert, (date, datetime)):
         return wert.isoformat()[:10]
     if isinstance(wert, dict):

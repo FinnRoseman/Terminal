@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from bewertung.design import liste_html, zahl
-from terminal import daten, speicher, steuern, ui
+from terminal import daten, depot, speicher, steuern, ui, zustand
 
 HEUTE = date.today()
 
@@ -79,6 +79,18 @@ reiter = st.tabs(["Verkauf und Freibetrag", "Vorabpauschale"])
 # ----------------------------------------------------------------------------
 with reiter[0]:
     st.markdown('<div class="tt-abschnitt">Position</div>', unsafe_allow_html=True)
+    mein_depot = depot.kaeufe_je_ticker(st.session_state.get("depot_kaeufe"))
+    if mein_depot:
+        c = st.columns([2.2, 1.2, 2.6], vertical_alignment="bottom")
+        if st.session_state.get("tt_st_aus_depot") not in (None, *mein_depot):
+            del st.session_state["tt_st_aus_depot"]
+        wahl = c[0].selectbox("Position aus Mein Depot", list(mein_depot), key="tt_st_aus_depot")
+        if c[1].button("Übernehmen", icon=":material/move_down:", key="tb_st_depot",
+                       help="Ticker, Art und alle Käufe dieser Position aus Mein Depot übernehmen."):
+            zustand.in_steuerrechner(wahl, depot.zeilen_fuer(st.session_state.get("depot_kaeufe"), wahl),
+                                     depot.steuer_art(daten.info(wahl)),
+                                     daten.letzte_kurse_in_euro([wahl]).get(wahl, {}).get("kurs"))
+            st.rerun()
     c = st.columns([1.2, 1, 2.2], vertical_alignment="bottom")
     ticker = c[0].text_input("Ticker (optional, für den aktuellen Kurs)", key="tt_st_ticker",
                              placeholder="z. B. EUNL.DE, NOVO-B.CO")

@@ -10,7 +10,8 @@ Märkte, Aktienanalyse, Portfolio und Rechner in einer Streamlit-Website, mit ko
 | Aktien | Aktienbewertung | Fairer Wert je Aktie mit DCF, DDM, Residual Income, Multiples und Reverse DCF |
 | | Watchlist | Beobachtete Werte mit Kennzahlen, Sprung in die Bewertung; im Browser gespeichert |
 | | Screener | Aktien nach Land, Branche, Börsenwert, KGV, KBV und Dividende filtern |
-| Portfolio | Backtesting | Das Backtesting-Tool aus dem Repository Investmentstool, Funktionen unverändert |
+| Portfolio | Mein Depot | Echte Positionen mit Kaufkursen, Wert und Gewinn; mit einem Klick ins Backtesting, in den Klumpenrisiko-Check oder den Steuerrechner; im Browser gespeichert |
+| | Backtesting | Das Backtesting-Tool aus dem Repository Investmentstool, Funktionen unverändert |
 | | Depot-Check | Klumpenrisiko nach Land, Branche, Währung und Einzelwert (ETFs durchgeschaut), Einzelaktien bewerten, Eckdaten der ETFs |
 | Rechner | Optionen | Black-Scholes mit Greeks, Auszahlungsprofil, implizite Volatilität, US-Optionsketten |
 | | Anleihen | Kurs und Rendite, Duration, Konvexität, Szenarien |

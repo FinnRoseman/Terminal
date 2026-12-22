@@ -146,6 +146,36 @@ def in_euro(ticker: str, period: str = "5d"):
     return (s * kurs).dropna(), waehrung
 
 
+def letzte_kurse_in_euro(tickers) -> dict:
+    """Letzter Kurs je Ticker in Euro: {Ticker: {"kurs", "waehrung", "datum"}}. Fehlt ein Kurs, fehlt der Eintrag.
+
+    Lädt alle Kurse und Devisenkurse gesammelt (zwei Abfragen statt einer je Wertpapier).
+    """
+    tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if isinstance(t, str) and t.strip()))
+    if not tickers:
+        return {}
+    preise = kurse(tickers, period="5d")
+    i = infos(tickers)
+    waehrung = {t: (i.get(t, {}).get("currency") or "").strip() for t in tickers}
+    basis = {t: ("GBP" if w in ("GBp", "GBX") else w.upper()) for t, w in waehrung.items()}
+    paare = sorted({f"{w}EUR=X" for w in basis.values() if w and w != "EUR"})
+    fx = kurse(paare, period="5d") if paare else pd.DataFrame()
+    out = {}
+    for t in tickers:
+        if t not in preise or preise[t].dropna().empty:
+            continue
+        reihe = preise[t].dropna()
+        p = float(reihe.iloc[-1]) / (100 if waehrung[t] in ("GBp", "GBX") else 1)
+        w = basis[t]
+        if w and w != "EUR":
+            sp = f"{w}EUR=X"
+            if sp not in fx or fx[sp].dropna().empty:
+                continue
+            p *= float(fx[sp].dropna().iloc[-1])
+        out[t] = {"kurs": p, "waehrung": waehrung[t] or "unbekannt", "datum": reihe.index[-1]}
+    return out
+
+
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def _fonds(ticker: str) -> dict:
     fd = _yf().Ticker(ticker).funds_data

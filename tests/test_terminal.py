@@ -135,7 +135,7 @@ def _zustand_modul():
 def test_seiten_kompilieren_und_existieren():
     app = (WURZEL / "streamlit_app.py").read_text(encoding="utf-8")
     seiten = re.findall(r'st\.Page\("([^"]+)"', app)
-    assert len(seiten) == 11
+    assert len(seiten) == 12
     for s in seiten + ["streamlit_app.py"]:
         py_compile.compile(str(WURZEL / s), doraise=True)
 

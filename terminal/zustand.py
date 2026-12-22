@@ -57,6 +57,45 @@ def ins_portfolio(ticker: str) -> bool:
     return True
 
 
+def portfolio_setzen(gewichte: dict, waehrungen: dict | None = None, ter: dict | None = None) -> None:
+    """Ersetzt das Portfolio im Backtesting. gewichte: Ticker -> Prozent; waehrungen: Ticker -> Yahoo-Währung.
+
+    Positionen in Fremdwährung werden zur Umrechnung in Euro markiert, soweit das Backtesting die Währung kennt.
+    """
+    from terminal.depot import BACKTEST_WAEHRUNGEN
+    waehrungen, ter = waehrungen or {}, ter or {}
+    ticker = list(gewichte)
+    st.session_state["meine_ticker"] = ticker
+    st.session_state["ticker_kontrolle"] = list(ticker)
+    st.session_state["csv_positionen"] = set()
+    for t, g in gewichte.items():
+        st.session_state[f"w_in_{t}"] = float(g)
+        w = waehrungen.get(t) or ""
+        fremd = w in BACKTEST_WAEHRUNGEN
+        st.session_state[f"check_{t}"] = fremd
+        if fremd:
+            st.session_state[f"val_{t}"] = w
+            st.session_state[f"curr_{t}"] = w
+        if ter.get(t) is not None:
+            st.session_state[f"ter_val_{t}"] = float(ter[t])
+            st.session_state[f"ter_{t}"] = float(ter[t])
+    st.session_state["run_analysis"] = False
+
+
+def in_steuerrechner(ticker: str, kaeufe: list, art: str, kurs=None) -> None:
+    """Käufe einer Position in den Steuerrechner übernehmen (Seite danach selbst wechseln oder neu laden)."""
+    st.session_state["steuer_kaeufe"] = kaeufe
+    for k in ("te_kaeufe", "te_kaeufe_start"):
+        if k in st.session_state:
+            del st.session_state[k]
+    st.session_state["tt_st_ticker"] = ticker
+    st.session_state["tt_st_art"] = art
+    st.session_state["tt_st_vk_stueck"] = 0.0  # wird auf den Bestand gesetzt
+    if kurs:
+        st.session_state["tt_st_kurs"] = round(float(kurs), 4)
+        st.session_state["tt_st_kurs_info"] = f"Letzter Kurs von {ticker} aus Mein Depot"
+
+
 # ----------------------------------------------------------------------------
 # Watchlist
 # ----------------------------------------------------------------------------

@@ -197,3 +197,57 @@ def test_speicher_komponente_vorhanden():
     html = (pathlib.Path(speicher._ORDNER) / "index.html").read_text(encoding="utf-8")
     assert "streamlit:componentReady" in html and "streamlit:setComponentValue" in html
     assert "localStorage.getItem" in html
+
+
+# ----------------------------------------------------------------------------
+# Mein Depot
+# ----------------------------------------------------------------------------
+from terminal import depot  # noqa: E402
+
+KAEUFE = [
+    {"Ticker": "eunl.de", "Kaufdatum": "2021-03-15", "Stück": 50, "Kaufkurs": 70, "Kaufkosten": 1},
+    {"Ticker": "EUNL.DE", "Kaufdatum": "2023-01-10", "Stück": 10, "Kaufkurs": 80, "Kaufkosten": 1},
+    {"Ticker": "AAPL", "Kaufdatum": "2022-06-01", "Stück": 10, "Kaufkurs": 120, "Kaufkosten": 0},
+    {"Ticker": "NEU", "Kaufdatum": None, "Stück": 5, "Kaufkurs": 10, "Kaufkosten": None},
+    {"Ticker": None, "Stück": 3, "Kaufkurs": 5},  # ohne Ticker: fällt weg
+]
+
+
+def test_depot_uebersicht_und_gewichte():
+    je = depot.kaeufe_je_ticker(KAEUFE)
+    assert set(je) == {"EUNL.DE", "AAPL", "NEU"} and len(je["EUNL.DE"]) == 2
+    tab = depot.uebersicht(KAEUFE, {"EUNL.DE": 130.0, "AAPL": 200.0, "NEU": None})
+    zeile = tab.set_index("Ticker").loc["EUNL.DE"]
+    assert zeile["Stück"] == 60 and zeile["Einstand"] == pytest.approx(50 * 70 + 1 + 10 * 80 + 1)
+    assert zeile["Wert"] == pytest.approx(7800) and zeile["Gewinn"] == pytest.approx(7800 - 4302)
+    # NEU ohne Kurs wird mit dem Einstand gewichtet
+    neu = tab.set_index("Ticker").loc["NEU"]
+    assert pd.isna(neu["Wert"]) and neu["Gewicht"] == pytest.approx(50 / (7800 + 2000 + 50) * 100)
+    assert tab["Gewicht"].sum() == pytest.approx(100)
+    g = depot.gewichte_runden(dict(zip(tab["Ticker"], tab["Gewicht"])))
+    assert sum(g.values()) == pytest.approx(100, abs=1e-9) and all(round(v, 2) == v for v in g.values())
+
+
+def test_gewichte_runden_drittel():
+    g = depot.gewichte_runden({"A": 1, "B": 1, "C": 1})
+    assert sorted(g.values()) == [33.33, 33.33, 33.34]
+    assert depot.gewichte_runden({"A": 0}) == {"A": 0.0}
+
+
+def test_depot_fuer_steuerrechner():
+    z = depot.zeilen_fuer(KAEUFE, "eunl.de")
+    assert len(z) == 2 and "Ticker" not in z[0]
+    assert [k.stueck for k in steuern.kaeufe_aus_tabelle(z)] == [50, 10]
+    assert depot.steuer_art({"quoteType": "EQUITY"}) == "Aktie"
+    assert depot.steuer_art({"quoteType": "ETF", "longName": "iShares Core MSCI World"}) == ETF
+    assert depot.steuer_art({"quoteType": "ETF", "longName": "iShares Euro Govt Bond 1-3yr"}) == \
+        "Anleihen-ETF oder sonstiger Fonds"
+
+
+def test_depot_wird_gespeichert():
+    z = {"depot_kaeufe": KAEUFE[:1], "te_depot": "x", "te_depot_start": "y"}
+    daten = json.loads(speicher.als_text(z))
+    assert daten["depot_kaeufe"][0]["Ticker"] == "eunl.de"
+    neu = {"te_depot": 1, "te_depot_start": 2}
+    speicher.anwenden(daten, neu)
+    assert neu["depot_kaeufe"] == daten["depot_kaeufe"] and "te_depot" not in neu

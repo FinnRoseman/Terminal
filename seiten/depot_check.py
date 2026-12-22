@@ -12,16 +12,37 @@ import streamlit as st
 from bewertung.analyse import bewerte
 from bewertung.auswahl import klassifiziere, standard_annahmen
 from bewertung.design import FARBEN, pct, stil, zahl
-from terminal import daten, indexdaten, klumpen, ui, zustand
+from terminal import daten, depot, indexdaten, klumpen, ui, zustand
 
-st.markdown(ui.kopf_html("Depot-Check", "Zeigt, wo dein Backtesting-Portfolio Klumpen hat, bewertet die Einzelaktien "
-                                        "und fasst für ETFs und Fonds die wichtigsten Eckdaten zusammen."),
+st.markdown(ui.kopf_html("Depot-Check", "Zeigt, wo dein Portfolio Klumpen hat, bewertet die Einzelaktien und fasst für "
+                                        "ETFs und Fonds die wichtigsten Eckdaten zusammen."),
             unsafe_allow_html=True)
 
-positionen = zustand.portfolio()
+QUELLEN = ["Backtesting-Portfolio", "Mein Depot"]
+mein_depot = depot.kaeufe_je_ticker(st.session_state.get("depot_kaeufe"))
+if mein_depot:
+    if st.session_state.get("tt_dc_quelle") not in QUELLEN:
+        st.session_state["tt_dc_quelle"] = QUELLEN[0] if zustand.portfolio() else QUELLEN[1]
+    quelle = st.segmented_control("Was prüfen?", QUELLEN, key="tt_dc_quelle") or QUELLEN[0]
+else:
+    quelle = QUELLEN[0]
+
+if quelle == "Mein Depot":
+    with st.spinner("Lade aktuelle Kurse …"):
+        _kurse = daten.letzte_kurse_in_euro(list(mein_depot))
+    _tab = depot.uebersicht(st.session_state.get("depot_kaeufe"), {t: v["kurs"] for t, v in _kurse.items()})
+    positionen = [(t, g / 100, False) for t, g in zip(_tab["Ticker"], _tab["Gewicht"])]
+    st.caption("Gewichte nach dem heutigen Wert deiner Positionen in Mein Depot.")
+else:
+    positionen = zustand.portfolio()
 if not positionen:
-    st.info("Dein Portfolio ist noch leer. Stell es im Backtesting zusammen, dann kannst du es hier prüfen.")
-    st.page_link("seiten/backtesting.py", label="Zum Backtesting", icon=":material/timeline:")
+    st.info("Dein Portfolio ist noch leer. Stell es im Backtesting zusammen oder trag dein Depot unter Mein Depot "
+            "ein, dann kannst du es hier prüfen.")
+    c = st.columns([1, 1, 4])
+    with c[0]:
+        st.page_link("seiten/backtesting.py", label="Zum Backtesting", icon=":material/timeline:")
+    with c[1]:
+        st.page_link("seiten/depot.py", label="Zu Mein Depot", icon=":material/account_balance_wallet:")
     st.stop()
 
 ARTEN = {"EQUITY": "Aktie", "ETF": "ETF", "MUTUALFUND": "Fonds", "CRYPTOCURRENCY": "Krypto", "INDEX": "Index",
@@ -38,7 +59,7 @@ uebersicht = pd.DataFrame([{
 st.dataframe(uebersicht, hide_index=True, column_config={"Gewicht": st.column_config.NumberColumn(format="%.1f %%")})
 summe = uebersicht["Gewicht"].sum()
 if abs(summe - 100) > 0.5:
-    st.caption(f"Die Gewichte im Backtesting ergeben zusammen {zahl(summe, 1)} %. Für die Auswertung zählt das "
+    st.caption(f"Die Gewichte ergeben zusammen {zahl(summe, 1)} %. Für die Auswertung zählt das "
                "Verhältnis der Gewichte zueinander.")
 
 aktien = [t for t, _, csv in positionen if not csv and infos.get(t, {}).get("quoteType") == "EQUITY"]
