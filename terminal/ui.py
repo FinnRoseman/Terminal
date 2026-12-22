@@ -67,19 +67,30 @@ padding-top:.6rem;border-top:1px solid #EDF0F4}
 .tt-gruppe{background:#fff;border:1px solid #D5DBE3;border-radius:10px;padding:.9rem 1.1rem .5rem;margin-bottom:1.1rem;
 container-type:inline-size}
 .tt-gruppe .gt{font-stretch:82%;font-weight:760;font-size:1.12rem;color:#14284B;margin-bottom:.35rem}
-.tt-z{display:grid;grid-template-columns:minmax(8.5rem,1.7fr) minmax(5.5rem,1fr) repeat(4,minmax(4.6rem,.9fr)) 6.5rem;
+.tt-z{display:grid;grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) repeat(4,minmax(4.4rem,1fr)) minmax(4.5rem,1.3fr);
 gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-variant-numeric:tabular-nums}
+.tt-z>div{min-width:0}
+.tt-z>div:last-child{overflow:hidden}
 .tt-z.kopfzeile{border-top:0;padding:.2rem 0 .35rem;font-size:.74rem;color:#5D6878}
 .tt-z .r{text-align:right}
 .tt-z .n{font-weight:640;font-size:.93rem;color:#1E2633;line-height:1.2}
 .tt-z .tk{display:block;font-size:.72rem;color:#5D6878;font-weight:500}
-.tt-z .k{font-weight:650;font-size:.95rem}
-.tt-z .v{font-size:.88rem}
+.tt-z .k{font-weight:650;font-size:.95rem;white-space:nowrap}
+.tt-z .v{font-size:.88rem;white-space:nowrap}
 .plus{color:#1E7A4C}.minus{color:#B42318}.null{color:#5D6878}
 .tt-spark{display:block;width:100%;height:28px}
-@container (max-width:620px){
-.tt-z{grid-template-columns:minmax(7rem,1.6fr) minmax(4.8rem,1fr) minmax(4.6rem,.9fr) 5rem}
-.tt-z .m,.tt-z .j,.tt-z .y{display:none}
+/* Spalten passen sich der Breite der Karte an: erst fällt „1 Monat“ weg, dann „1 Jahr“, dann „Seit 1.1.“ */
+@container (max-width:700px){
+.tt-z{grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) repeat(3,minmax(4.4rem,1fr)) minmax(4rem,1.2fr)}
+.tt-z .m{display:none}
+}
+@container (max-width:560px){
+.tt-z{grid-template-columns:minmax(6.5rem,1.5fr) minmax(4.8rem,1fr) repeat(2,minmax(4.4rem,1fr)) minmax(3.5rem,1fr)}
+.tt-z .j{display:none}
+}
+@container (max-width:440px){
+.tt-z{grid-template-columns:minmax(6rem,1.5fr) minmax(4.6rem,1fr) minmax(4.4rem,1fr) minmax(3.5rem,1fr)}
+.tt-z .y{display:none}
 }
 
 /* Kennzahl-Kacheln (Makro) */

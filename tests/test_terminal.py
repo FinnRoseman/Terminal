@@ -173,3 +173,10 @@ def test_leere_reihe_vergleichbar():
     import pandas as pd
     leer = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     assert leer[leer.index >= pd.Timestamp("2020-01-01")].empty  # kein TypeError
+
+
+def test_css_klammern_ausgeglichen():
+    """Eine überzählige Klammer würde die folgenden CSS-Regeln unwirksam machen."""
+    from bewertung import design
+    for css in (ui.CSS, design.CSS):
+        assert css.count("{") == css.count("}")
