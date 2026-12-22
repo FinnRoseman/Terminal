@@ -102,11 +102,14 @@ def laden() -> None:
     import streamlit.components.v1 as components
 
     global _komponente
+    # Den Behälter immer anlegen, auch wenn schon gelesen wurde: Fiele er weg, verschöben sich alle folgenden
+    # Elemente, und Streamlit baute die Seite neu auf (Reiter springen zurück, die Seite nach oben).
+    behaelter = st.container(key="io_leser")
     if st.session_state.get(GELADEN):
         return
     if _komponente is None:
         _komponente = components.declare_component("browser_speicher", path=_ORDNER)
-    with st.container(key="io_leser"):
+    with behaelter:
         antwort = _komponente(schluessel=SCHLUESSEL, key="io_lesen", default=None)
     if not isinstance(antwort, dict):
         return  # Browser hat noch nicht geantwortet; die Komponente löst gleich einen neuen Durchlauf aus
@@ -127,13 +130,14 @@ def sichern() -> None:
     import streamlit as st
     import streamlit.components.v1 as components
 
+    behaelter = st.container(key="io_schreiber")  # immer anlegen, siehe laden()
     if not st.session_state.get(GELADEN) or st.session_state.get(AUS):
         return
     text = als_text(st.session_state)
     if text == st.session_state.get(ZULETZT):
         return
     st.session_state[ZULETZT] = text
-    with st.container(key="io_schreiber"):
+    with behaelter:
         components.html(schreib_skript(text), height=0)
 
 

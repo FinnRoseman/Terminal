@@ -44,21 +44,22 @@ st.session_state["tt_st_jahr"] = HEUTE.year
 
 with st.container(border=True, key="st_lage"):
     st.markdown(f'<div class="tt-abschnitt">Deine Lage im Jahr {HEUTE.year}</div>', unsafe_allow_html=True)
-    c = st.columns([1.5, 1.5, 1, 1, 1])
+    c = st.columns([1.4, 1.4, 1, 1, 1])
     veranlagung = c[0].selectbox("Veranlagung", VERANLAGUNG, key="tt_st_veranlagung")
     kist_text = c[1].selectbox("Kirchensteuer", KIST, index=0, key="tt_st_kist")
     pausch = steuern.PAUSCHBETRAG["zusammen" if veranlagung.startswith("Zusammen") else "einzeln"]
     if float(st.session_state.get("tt_st_genutzt") or 0) > pausch:
         st.session_state["tt_st_genutzt"] = pausch
-    genutzt = c[2].number_input("Freibetrag schon genutzt (€)", min_value=0.0, max_value=pausch, step=50.0,
+    genutzt = c[2].number_input("Freibetrag genutzt (€)", min_value=0.0, max_value=pausch, step=50.0,
                                 value=0.0, key="tt_st_genutzt",
                                 help="Steht bei deinem Broker meist unter Steuern oder Freistellungsauftrag.")
     topf_aktien = c[3].number_input("Aktienverlusttopf (€)", min_value=0.0, step=100.0, value=0.0,
                                     key="tt_st_topf_aktien",
                                     help="Verluste aus Aktienverkäufen. Sie mindern nur Gewinne aus Aktien.")
-    topf_allg = c[4].number_input("Allgemeiner Verlusttopf (€)", min_value=0.0, step=100.0, value=0.0,
+    topf_allg = c[4].number_input("Verlusttopf Sonstige (€)", min_value=0.0, step=100.0, value=0.0,
                                   key="tt_st_topf_allg",
-                                  help="Übrige Verluste, z. B. aus ETFs oder Anleihen. Sie mindern alle Kapitalerträge.")
+                                  help="Allgemeiner Verlusttopf: übrige Verluste, z. B. aus ETFs oder Anleihen. "
+                                       "Sie mindern alle Kapitalerträge.")
     kist = steuern.kirchensteuersatz(kist_text)
     lage = steuern.Lage(rest_freibetrag=max(0.0, pausch - genutzt), topf_aktien=topf_aktien,
                         topf_allgemein=topf_allg, kist=kist)
@@ -66,7 +67,7 @@ with st.container(border=True, key="st_lage"):
     st.markdown(ui.kacheln_html([
         ("Freibetrag übrig", eur(lage.rest_freibetrag, 0), f"von {eur(pausch, 0)} im Jahr {HEUTE.year}"),
         ("Steuersatz auf Gewinne", f"{zahl(satz * 100, 2)} %", "Abgeltungsteuer, Soli" + (" und Kirchensteuer" if kist else "")),
-        ("Verluste verrechenbar", eur(topf_aktien + topf_allg, 0), "Aktientopf und allgemeiner Topf"),
+        ("Verluste verrechenbar", eur(topf_aktien + topf_allg, 0), "Aktientopf und Topf Sonstige"),
     ]), unsafe_allow_html=True)
     st.caption("Wird nur in diesem Browser gespeichert." if speicher.verfuegbar() else
                "Dein Browser lässt das Speichern gerade nicht zu, die Angaben gelten nur bis zum Neuladen.")
@@ -116,7 +117,7 @@ with reiter[0]:
         st.session_state["te_kaeufe_start"], key="te_kaeufe", num_rows="dynamic", hide_index=True,
         column_config={
             "Kaufdatum": st.column_config.DateColumn("Kaufdatum", format="DD.MM.YYYY"),
-            "Stück": st.column_config.NumberColumn("Stück", min_value=0.0, format="%.4f"),
+            "Stück": st.column_config.NumberColumn("Stück", min_value=0.0),
             "Kaufkurs": st.column_config.NumberColumn("Kaufkurs (€ je Stück)", min_value=0.0, format="%.2f €"),
             "Kaufkosten": st.column_config.NumberColumn("Kaufkosten (€ gesamt)", min_value=0.0, format="%.2f €"),
         })
@@ -133,6 +134,8 @@ with reiter[0]:
     with links:
         st.markdown('<div class="tt-abschnitt">Was bleibt beim Verkauf?</div>', unsafe_allow_html=True)
         c = st.columns(2)
+        if bestand > 0 and not st.session_state.get("tt_st_vk_stueck"):
+            st.session_state["tt_st_vk_stueck"] = float(bestand)  # Vorschlag: alles verkaufen
         stueck = c[0].number_input("Stück verkaufen", min_value=0.0, step=1.0, value=float(bestand or 0.0),
                                    key="tt_st_vk_stueck", format="%.4f")
         kurs = c[1].number_input("Verkaufskurs (€ je Stück)", min_value=0.0, step=1.0, value=0.0, key="tt_st_kurs",
@@ -212,7 +215,8 @@ with reiter[0]:
             else:
                 st.markdown(ui.kacheln_html([
                     ("Verkaufen und zurückkaufen", f"{p.stueck_ganz} Stück",
-                     f"rund {eur(p.erloes, 0)}" + (f", genau {zahl(p.stueck, 4)}" if p.stueck - p.stueck_ganz > 0.001 else "")),
+                     f"rund {eur(p.erloes, 0)}" + (f"; rechnerisch {zahl(p.stueck, 4)} Stück"
+                                                  if p.stueck - p.stueck_ganz > 0.001 else "")),
                     ("Steuerfreier Gewinn", eur(p.gewinn_steuerpflichtig), f"davon Freibetrag {eur(p.genutzter_freibetrag)}"),
                     ("Spätere Steuer gespart", eur(p.ersparnis_spaeter), f"bei Gebühren von {eur(p.kosten)}"),
                 ]), unsafe_allow_html=True)
@@ -226,9 +230,9 @@ with reiter[0]:
                 if p.ersparnis_spaeter < p.kosten:
                     hinweise.append("Die Gebühren sind höher als die gesparte Steuer – lohnt sich so nicht.")
                 if tf:
-                    hinweise.append(f"Wegen der Teilfreistellung darf der Kursgewinn {eur(p.gewinn_steuerpflichtig / (1 - tf))} "
-                                    "betragen, steuerpflichtig sind davon nur 70 %." if tf == 0.30 else
-                                    "Die Teilfreistellung ist eingerechnet.")
+                    hinweise.append(f"Der Kursgewinn dieser {p.stueck_ganz} Stück beträgt nach Gebühr "
+                                    f"{eur(p.gewinn_steuerpflichtig / (1 - tf))}; wegen der Teilfreistellung sind "
+                                    f"davon nur {zahl((1 - tf) * 100, 0)} % steuerpflichtig.")
                 hinweise.append("Gezählt wird das Handelsdatum im Kalenderjahr. Den letzten Handelstag des Jahres "
                                 "nennt dein Broker" + (" (2026: Mittwoch, 30. Dezember, auf Xetra bis 14 Uhr)."
                                                        if HEUTE.year == 2026 else "."))
@@ -262,7 +266,7 @@ with reiter[1]:
                 st.session_state["tt_st_vap_info"] = (
                     f"Börsenkurse als Näherung für die Rücknahmepreise: {im_jahr.index[0]:%d.%m.%Y} und "
                     f"{im_jahr.index[-1]:%d.%m.%Y}" + (f", umgerechnet aus {waehrung}" if waehrung not in ("EUR", "EUR?") else "")
-                    + ("." if im_jahr.index[-1].month == 12 else " – das Jahr läuft noch, das Ergebnis ist vorläufig."))
+                    + (" – das Jahr läuft noch, das Ergebnis ist vorläufig." if jahr >= HEUTE.year else "."))
     c = st.columns(4)
     fondsarten = [a for a, (_, _, fonds) in steuern.ARTEN.items() if fonds]
     vart = c[0].selectbox("Fondsart", fondsarten, key="tt_st_vap_art")
