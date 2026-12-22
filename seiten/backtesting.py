@@ -371,14 +371,12 @@ for _i, t in enumerate(ticker_liste):
             fremd_check = st.checkbox(f"In EUR umrechnen?", key=f"check_{t}")
             if fremd_check:
                 w_options = ["USD", "JPY", "GBP", "GBp", "CHF", "SEK", "DKK", "CAD", "AUD"]
-                _w_namen  = {"GBp": "GBp (britische Pence)", "DKK": "DKK (Dänische Kronen)"}
                 if f"val_{t}" not in st.session_state:
                     st.session_state[f"val_{t}"] = "USD"
                 waehrung = st.selectbox(
                     f"Ursprüngliche Währung von {t}",
                     options=w_options,
                     index=w_options.index(st.session_state[f"val_{t}"]),
-                    format_func=lambda w: _w_namen.get(w, w),
                     key=f"curr_{t}"
                 )
                 st.session_state[f"val_{t}"] = waehrung
