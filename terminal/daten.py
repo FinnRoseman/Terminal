@@ -115,6 +115,9 @@ def infos(tickers) -> dict:
         return dict(zip(tickers, ex.map(info, tickers)))
 
 
+CENT = {"GBp": "GBP", "GBX": "GBP", "ZAc": "ZAR", "ILA": "ILS"}  # Kurse in Hundertsteln der Währung
+
+
 def in_euro(ticker: str, period: str = "5d"):
     """Kursreihe eines Wertpapiers in Euro. Gibt (Reihe, Originalwährung) zurück, bei Fehlern (None, "").
 
@@ -130,8 +133,8 @@ def in_euro(ticker: str, period: str = "5d"):
     s = reihe[t].dropna()
     waehrung = (info(t).get("currency") or "").strip()
     w = waehrung
-    if w in ("GBp", "GBX"):
-        s, w = s / 100, "GBP"
+    if w in CENT:
+        s, w = s / 100, CENT[w]
     if w in ("", "EUR"):
         return s, waehrung or "EUR?"
     fx = kurse([f"{w.upper()}EUR=X"], period=period)
@@ -157,7 +160,7 @@ def letzte_kurse_in_euro(tickers) -> dict:
     preise = kurse(tickers, period="5d")
     i = infos(tickers)
     waehrung = {t: (i.get(t, {}).get("currency") or "").strip() for t in tickers}
-    basis = {t: ("GBP" if w in ("GBp", "GBX") else w.upper()) for t, w in waehrung.items()}
+    basis = {t: CENT.get(w, w.upper()) for t, w in waehrung.items()}
     paare = sorted({f"{w}EUR=X" for w in basis.values() if w and w != "EUR"})
     fx = kurse(paare, period="5d") if paare else pd.DataFrame()
     out = {}
@@ -165,7 +168,7 @@ def letzte_kurse_in_euro(tickers) -> dict:
         if t not in preise or preise[t].dropna().empty:
             continue
         reihe = preise[t].dropna()
-        p = float(reihe.iloc[-1]) / (100 if waehrung[t] in ("GBp", "GBX") else 1)
+        p = float(reihe.iloc[-1]) / (100 if waehrung[t] in CENT else 1)
         w = basis[t]
         if w and w != "EUR":
             sp = f"{w}EUR=X"

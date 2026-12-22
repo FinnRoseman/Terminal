@@ -251,3 +251,28 @@ def test_depot_wird_gespeichert():
     neu = {"te_depot": 1, "te_depot_start": 2}
     speicher.anwenden(daten, neu)
     assert neu["depot_kaeufe"] == daten["depot_kaeufe"] and "te_depot" not in neu
+
+
+@pytest.mark.parametrize("info,ticker,erwartet", [
+    ({"currency": "USD"}, "AAPL", ("USD", False)),
+    ({"currency": "GBp"}, "SHEL.L", ("GBp", False)),
+    ({"currency": "GBX"}, "SHEL.L", ("GBp", False)),
+    ({"currency": "eur"}, "SAP.DE", ("EUR", False)),
+    ({}, "NOVO-B.CO", ("DKK", True)),
+    ({}, "EUNL.DE", ("EUR", True)),
+    ({}, "MSFT", ("USD", True)),
+    ({}, "BTC-EUR", ("EUR", True)),
+    ({}, "^GSPC", ("", True)),
+    ({}, "0700.HK", ("HKD", True)),
+])
+def test_handelswaehrung(info, ticker, erwartet):
+    assert depot.handelswaehrung(info, ticker) == erwartet
+
+
+def test_backtesting_kennt_alle_waehrungen():
+    """Jede Währung, die das Terminal automatisch anhakt, braucht im Backtesting einen Devisenkurs."""
+    import pathlib
+    import re
+    text = (pathlib.Path(__file__).resolve().parent.parent / "seiten" / "backtesting.py").read_text(encoding="utf-8")
+    paare = set(re.findall(r'"(\w+)EUR=X": \(', text))
+    assert set(depot.BACKTEST_WAEHRUNGEN) <= paare

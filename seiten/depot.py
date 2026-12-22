@@ -101,7 +101,7 @@ if hinweise:
 # ----------------------------------------------------------------------------
 st.markdown('<div class="tt-abschnitt">Mit deinem Depot weiterarbeiten</div>', unsafe_allow_html=True)
 gewichte = depot.gewichte_runden(dict(zip(tab["Ticker"], tab["Gewicht"])))
-waehrungen = {t: (infos.get(t, {}).get("currency") or "").strip() for t in je_ticker}
+waehrungen = {t: depot.handelswaehrung(infos.get(t, {}), t)[0] for t in je_ticker}
 
 
 def _ter(i: dict):

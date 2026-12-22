@@ -97,6 +97,17 @@ def get_fx_series(yahoo_pair, period):
         "USDEUR=X": ("usd",    "DEXUSEU", None),
         "DKKEUR=X": ("divide", "DEXDNUS", "DEXUSEU"),   # Dänische Kronen je USD
         "GBpEUR=X": ("pence",  "DEXUSUK", "DEXUSEU"),   # Kurse in britischen Pence (1/100 GBP)
+        "NOKEUR=X": ("divide", "DEXNOUS", "DEXUSEU"),
+        "HKDEUR=X": ("divide", "DEXHKUS", "DEXUSEU"),
+        "SGDEUR=X": ("divide", "DEXSIUS", "DEXUSEU"),
+        "CNYEUR=X": ("divide", "DEXCHUS", "DEXUSEU"),
+        "KRWEUR=X": ("divide", "DEXKOUS", "DEXUSEU"),
+        "INREUR=X": ("divide", "DEXINUS", "DEXUSEU"),
+        "TWDEUR=X": ("divide", "DEXTAUS", "DEXUSEU"),
+        "BRLEUR=X": ("divide", "DEXBZUS", "DEXUSEU"),
+        "MXNEUR=X": ("divide", "DEXMXUS", "DEXUSEU"),
+        "ZAREUR=X": ("divide", "DEXSFUS", "DEXUSEU"),
+        "NZDEUR=X": ("gbp",    "DEXUSNZ", "DEXUSEU"),   # US-Dollar je Neuseeland-Dollar
     }
 
     if yahoo_pair not in FRED_MAP:
@@ -264,6 +275,8 @@ def parse_csv_to_series(uploaded_file):
 # --- 1. SETUP ---
 # Im Finanzterminal stehen die Einstellungen in einem Panel mit Reitern über den Ergebnissen statt in der
 # Seitenleiste. Inhalte und Logik sind unverändert.
+from terminal import daten as _tdaten
+from terminal import depot as _depot
 from terminal import ui as _ui
 st.markdown(_ui.kopf_html("Portfolio Backtest Dashboard",
                           "Stell dein Portfolio zusammen, wähle Benchmark, Zeitraum und Kapital und starte mit „Go“."),
@@ -355,6 +368,39 @@ if ticker_liste != st.session_state.ticker_kontrolle:
     st.session_state.run_analysis = False
     st.session_state.ticker_kontrolle = list(ticker_liste)
     
+# Währung neuer Positionen automatisch erkennen (nur im Finanzterminal): Fremdwährungen werden in Euro
+# umgerechnet, Euro-Werte bleiben, wie sie sind. Was du danach von Hand änderst, bleibt bestehen.
+_erkannt = st.session_state.setdefault("bt_waehrung_erkannt", {})
+_neu = [t for t in ticker_liste if t not in _erkannt and t not in st.session_state.csv_positionen]
+if _neu:
+    with st.spinner("Erkenne die Währungen …"):
+        _infos_neu = _tdaten.infos(_neu)
+    for t in _neu:
+        _w, _geschaetzt = _depot.handelswaehrung(_infos_neu.get(t, {}), t)
+        _erkannt[t] = {"waehrung": _w, "geschaetzt": _geschaetzt}
+        if _w in _depot.BACKTEST_WAEHRUNGEN:
+            st.session_state[f"check_{t}"] = True
+            st.session_state[f"val_{t}"] = _w
+            st.session_state[f"curr_{t}"] = _w
+        elif _w == "EUR":
+            st.session_state[f"check_{t}"] = False
+
+
+def _waehrung_hinweis(t):
+    e = _erkannt.get(t)
+    if not e:
+        return ""
+    w = e["waehrung"]
+    zusatz = " (aus dem Börsenplatz geschätzt)" if e["geschaetzt"] else ""
+    if w == "EUR":
+        return f"Notiert in Euro{zusatz}, keine Umrechnung nötig."
+    if w in _depot.BACKTEST_WAEHRUNGEN:
+        return f"Notiert in {w}{zusatz}, wird automatisch in Euro umgerechnet."
+    if w:
+        return f"Notiert in {w}. Diese Währung kann das Backtesting nicht umrechnen."
+    return "Währung nicht erkannt. Bei Bedarf unten selbst einstellen."
+
+
 anteile_orig = []
 fx_map = {}
 if not ticker_liste:
@@ -368,9 +414,11 @@ for _i, t in enumerate(ticker_liste):
                 format="%.2f", key=f"w_in_{t}"
             )
             anteile_orig.append(gewicht / 100)
+            if _waehrung_hinweis(t):
+                st.caption(_waehrung_hinweis(t))
             fremd_check = st.checkbox(f"In EUR umrechnen?", key=f"check_{t}")
             if fremd_check:
-                w_options = ["USD", "JPY", "GBP", "GBp", "CHF", "SEK", "DKK", "CAD", "AUD"]
+                w_options = list(_depot.BACKTEST_WAEHRUNGEN)
                 if f"val_{t}" not in st.session_state:
                     st.session_state[f"val_{t}"] = "USD"
                 waehrung = st.selectbox(

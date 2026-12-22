@@ -68,9 +68,11 @@ def portfolio_setzen(gewichte: dict, waehrungen: dict | None = None, ter: dict |
     st.session_state["meine_ticker"] = ticker
     st.session_state["ticker_kontrolle"] = list(ticker)
     st.session_state["csv_positionen"] = set()
+    erkannt = st.session_state.setdefault("bt_waehrung_erkannt", {})
     for t, g in gewichte.items():
         st.session_state[f"w_in_{t}"] = float(g)
         w = waehrungen.get(t) or ""
+        erkannt[t] = {"waehrung": w, "geschaetzt": False}
         fremd = w in BACKTEST_WAEHRUNGEN
         st.session_state[f"check_{t}"] = fremd
         if fremd:

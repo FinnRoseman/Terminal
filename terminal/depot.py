@@ -11,8 +11,34 @@ import pandas as pd
 from terminal import klumpen, steuern
 
 SPALTEN = ["Ticker", "Kaufdatum", "Stück", "Kaufkurs", "Kaufkosten"]
-# Währungen, die das Backtesting in Euro umrechnen kann
-BACKTEST_WAEHRUNGEN = ("USD", "JPY", "GBP", "GBp", "CHF", "SEK", "DKK", "CAD", "AUD")
+# Währungen, die das Backtesting in Euro umrechnen kann (Devisenkurse von FRED, siehe seiten/backtesting.py)
+BACKTEST_WAEHRUNGEN = ("USD", "JPY", "GBP", "GBp", "CHF", "SEK", "DKK", "CAD", "AUD", "NOK", "HKD", "SGD", "CNY",
+                       "KRW", "INR", "TWD", "BRL", "MXN", "ZAR", "NZD")
+
+# Börsenplatz (Endung des Yahoo-Tickers) -> übliche Handelswährung; nur als Ersatz, wenn Yahoo keine Währung nennt
+_SUFFIX_WAEHRUNG = {
+    **dict.fromkeys(("DE", "F", "MU", "SG", "BE", "DU", "HM", "HA", "AS", "PA", "MI", "MC", "BR", "VI", "LS", "IR",
+                     "HE"), "EUR"),
+    "L": "GBp", "IL": "GBp", "SW": "CHF", "VX": "CHF", "CO": "DKK", "ST": "SEK", "OL": "NOK", "T": "JPY",
+    "HK": "HKD", "TO": "CAD", "V": "CAD", "AX": "AUD", "NZ": "NZD", "TW": "TWD", "KS": "KRW", "KQ": "KRW",
+    "NS": "INR", "BO": "INR", "SA": "BRL", "MX": "MXN", "SS": "CNY", "SZ": "CNY", "SI": "SGD",
+}
+
+
+def handelswaehrung(info: dict, ticker: str) -> tuple:
+    """(Währung, geschätzt?) eines Wertpapiers: aus den Yahoo-Stammdaten, sonst aus dem Börsenplatz."""
+    w = ((info or {}).get("currency") or "").strip()
+    if w:
+        return ("GBp" if w == "GBX" else w if w in ("GBp", "ZAc", "ILA") else w.upper()), False
+    t = (ticker or "").strip().upper()
+    if t.endswith("-EUR"):
+        return "EUR", True
+    if t.endswith("-USD") or t.endswith("=F"):
+        return "USD", True
+    if t.startswith("^") or t.endswith("=X"):
+        return "", True
+    endung = t.rsplit(".", 1)[1] if "." in t else ""
+    return (_SUFFIX_WAEHRUNG.get(endung, "") if endung else "USD"), True
 
 
 def ticker_von(zeile: dict) -> str:
