@@ -79,7 +79,7 @@ gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-v
 .tt-z .v{font-size:.88rem;white-space:nowrap}
 .plus{color:#1E7A4C}.minus{color:#B42318}.null{color:#5D6878}
 .tt-spark{display:block;width:100%;height:28px}
-/* Spalten passen sich der Breite der Karte an: erst fällt „1 Monat“ weg, dann „1 Jahr“, dann „Seit 1.1.“ */
+/* Spalten passen sich der Breite der Karte an: erst fällt „1 Monat“ weg, dann „1 Jahr“, dann „YTD“ */
 @container (max-width:700px){
 .tt-z{grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) repeat(3,minmax(4.4rem,1fr)) minmax(4rem,1.2fr)}
 .tt-z .m{display:none}
@@ -165,7 +165,7 @@ def sparkline(werte: list, breite: int = 100, hoehe: int = 28) -> str:
 
 def kurstabelle_html(titel: str, zeilen: list) -> str:
     kopf = ('<div class="tt-z kopfzeile"><div>Name</div><div class="r">Kurs</div><div class="r">Heute</div>'
-            '<div class="r m">1 Monat</div><div class="r y">Seit 1.1.</div><div class="r j">1 Jahr</div>'
+            '<div class="r m">1 Monat</div><div class="r y">YTD</div><div class="r j">1 Jahr</div>'
             '<div>3 Monate</div></div>')
     teile = [f'<div class="ab tt-gruppe"><div class="gt">{esc(titel)}</div>', kopf]
     for z in zeilen:

@@ -56,7 +56,7 @@ for t in wl:
         "Name": i.get("longName") or i.get("shortName") or t, "Ticker": t, "Kurs": z.kurs,
         "Währung": i.get("currency", ""),
         "Heute": None if z.tag is None else z.tag * 100, "1 Monat": None if z.monat is None else z.monat * 100,
-        "Seit 1.1.": None if z.ytd is None else z.ytd * 100, "1 Jahr": None if z.jahr is None else z.jahr * 100,
+        "YTD": None if z.ytd is None else z.ytd * 100, "1 Jahr": None if z.jahr is None else z.jahr * 100,
         "Abstand 52-W-Hoch": (z.kurs / hoch - 1) * 100 if z.kurs and hoch else None,
         "KGV": i.get("trailingPE"), "KGV erw.": i.get("forwardPE"),
         "Div.-Rendite": div * 100 if isinstance(div, (int, float)) else None,
@@ -64,11 +64,11 @@ for t in wl:
         "3 Monate": z.verlauf,
     })
 tab = pd.DataFrame(zeilen)
-for spalte in ["Kurs", "Heute", "1 Monat", "Seit 1.1.", "1 Jahr", "Abstand 52-W-Hoch", "KGV", "KGV erw.",
+for spalte in ["Kurs", "Heute", "1 Monat", "YTD", "1 Jahr", "Abstand 52-W-Hoch", "KGV", "KGV erw.",
                "Div.-Rendite", "Börsenwert (Mrd.)"]:
     tab[spalte] = pd.to_numeric(tab[spalte], errors="coerce")
 prozent = {s: st.column_config.NumberColumn(s, format="%+.1f %%") for s in
-           ["Heute", "1 Monat", "Seit 1.1.", "1 Jahr", "Abstand 52-W-Hoch"]}
+           ["Heute", "1 Monat", "YTD", "1 Jahr", "Abstand 52-W-Hoch"]}
 auswahl = st.dataframe(
     tab, hide_index=True, on_select="rerun", selection_mode="single-row", key="tx_wl_tabelle",
     column_config={**prozent,
