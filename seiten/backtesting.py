@@ -95,6 +95,8 @@ def get_fx_series(yahoo_pair, period):
         "GBPEUR=X": ("gbp",    "DEXUSUK", "DEXUSEU"),
         "AUDEUR=X": ("divide", "DEXUSAL", "DEXUSEU"),
         "USDEUR=X": ("usd",    "DEXUSEU", None),
+        "DKKEUR=X": ("divide", "DEXDNUS", "DEXUSEU"),   # Dänische Kronen je USD
+        "GBpEUR=X": ("pence",  "DEXUSUK", "DEXUSEU"),   # Kurse in britischen Pence (1/100 GBP)
     }
 
     if yahoo_pair not in FRED_MAP:
@@ -112,6 +114,10 @@ def get_fx_series(yahoo_pair, period):
             s2   = _fred_series(code2, start_date, end_date)
             both = pd.concat([s1, s2], axis=1).ffill().dropna()
             fx_series = both[code1] / both[code2]
+        elif mode == "pence":
+            s2   = _fred_series(code2, start_date, end_date)
+            both = pd.concat([s1, s2], axis=1).ffill().dropna()
+            fx_series = both[code1] / both[code2] / 100.0
         elif mode == "usd":
             fx_series = 1.0 / s1
 
@@ -364,13 +370,15 @@ for _i, t in enumerate(ticker_liste):
             anteile_orig.append(gewicht / 100)
             fremd_check = st.checkbox(f"In EUR umrechnen?", key=f"check_{t}")
             if fremd_check:
-                w_options = ["USD", "JPY", "GBP", "CHF", "SEK", "CAD", "AUD"]
+                w_options = ["USD", "JPY", "GBP", "GBp", "CHF", "SEK", "DKK", "CAD", "AUD"]
+                _w_namen  = {"GBp": "GBp (britische Pence)", "DKK": "DKK (Dänische Kronen)"}
                 if f"val_{t}" not in st.session_state:
                     st.session_state[f"val_{t}"] = "USD"
                 waehrung = st.selectbox(
                     f"Ursprüngliche Währung von {t}",
                     options=w_options,
                     index=w_options.index(st.session_state[f"val_{t}"]),
+                    format_func=lambda w: _w_namen.get(w, w),
                     key=f"curr_{t}"
                 )
                 st.session_state[f"val_{t}"] = waehrung
