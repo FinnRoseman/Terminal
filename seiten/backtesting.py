@@ -1054,7 +1054,7 @@ with tab_allg:
         )
         st.plotly_chart(fig_donut, use_container_width=True)
     else:
-        st.info("Daten in Sidebar eintragen.")
+        st.info("Regionale Verteilung oben unter „Gewichte und Details je Position“ eintragen.")
     st.markdown("---")
 
 with tab_rend:
