@@ -112,6 +112,10 @@ text-decoration:none;color:#1E2633}
 .tt-news .q{font-size:.78rem;color:#A07A3C;font-weight:600;margin-top:.15rem}
 @media (max-width:640px){.tt-news>a{grid-template-columns:1fr;gap:.2rem}}
 
+/* Unsichtbare Helfer für den Browser-Speicher */
+.st-key-io_leser,.st-key-io_schreiber{position:absolute !important;width:1px !important;height:1px !important;
+overflow:hidden !important;opacity:0;pointer-events:none}
+
 /* Hinweiszeile */
 .tt-hinweis{font-size:.8rem;color:#5D6878;margin:.4rem 0 1rem}
 </style>"""

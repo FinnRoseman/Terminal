@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Browser-Speicher</title></head>
+<body style="margin:0">
+<script>
+// Liest den gespeicherten Stand des Finanzterminals aus dem localStorage dieses Browsers und gibt ihn einmal
+// an Streamlit zurück. Spricht das Komponenten-Protokoll von Streamlit direkt (ohne Zusatzbibliothek).
+(function () {
+  var gesendet = false;
+  function senden(typ, daten) {
+    var nachricht = {isStreamlitMessage: true, type: typ};
+    for (var k in daten) { nachricht[k] = daten[k]; }
+    window.parent.postMessage(nachricht, "*");
+  }
+  window.addEventListener("message", function (ereignis) {
+    var d = ereignis.data;
+    if (!d || d.type !== "streamlit:render" || gesendet) { return; }
+    var schluessel = (d.args && d.args.schluessel) || "finanzterminal.v1";
+    var wert = null, ok = true;
+    try { wert = window.localStorage.getItem(schluessel); } catch (e) { ok = false; }
+    gesendet = true;
+    senden("streamlit:setComponentValue", {value: {ok: ok, daten: wert}, dataType: "json"});
+  });
+  senden("streamlit:componentReady", {apiVersion: 1});
+  senden("streamlit:setFrameHeight", {height: 0});
+})();
+</script>
+</body>
+</html>

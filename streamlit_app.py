@@ -7,7 +7,7 @@ from __future__ import annotations
 import streamlit as st
 
 from bewertung import design as d
-from terminal import daten, markt, ui, zustand
+from terminal import daten, markt, speicher, ui, zustand
 
 st.set_page_config(page_title="Finanzterminal", page_icon="📊", layout="wide")
 
@@ -16,6 +16,9 @@ zustand.erhalten()
 
 st.markdown(d.CSS, unsafe_allow_html=True)
 st.markdown(ui.CSS, unsafe_allow_html=True)
+
+# Gespeicherte Watchlist, Steuer-Einstellungen usw. aus dem Browser holen (einmal je Sitzung)
+speicher.laden()
 
 seiten = {
     "Märkte": [
@@ -35,6 +38,7 @@ seiten = {
     "Rechner": [
         st.Page("seiten/optionen.py", title="Optionen", icon=":material/functions:"),
         st.Page("seiten/anleihen.py", title="Anleihen", icon=":material/percent:"),
+        st.Page("seiten/steuern.py", title="Steuern", icon=":material/receipt_long:"),
     ],
 }
 seite = st.navigation(seiten, position="top")
@@ -43,4 +47,15 @@ seite = st.navigation(seiten, position="top")
 _band = markt.tabelle(daten.kurse([t[0] for t in markt.BAND], period="1mo"), markt.BAND)
 st.markdown(ui.band_html(_band), unsafe_allow_html=True)
 
-seite.run()
+# Nach der Seite den geänderten Stand im Browser sichern. Bei st.stop() auch, bei einem Neustart des
+# Durchlaufs (st.rerun, Seitenwechsel) nicht – das übernimmt dann der nächste Durchlauf.
+_fertig = False
+try:
+    seite.run()
+    _fertig = True
+except BaseException as _abbruch:
+    _fertig = type(_abbruch).__name__ == "StopException"
+    raise
+finally:
+    if _fertig:
+        speicher.sichern()

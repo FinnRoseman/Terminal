@@ -8,12 +8,13 @@ Märkte, Aktienanalyse, Portfolio und Rechner in einer Streamlit-Website, mit ko
 | | Makro | EZB- und Fed-Leitzins, Inflation, Arbeitslosigkeit, Zinskurven Euro (AAA) und USA |
 | | Nachrichten | Schlagzeilen aus Wirtschaftsmedien und Notenbanken, Meldungen zu Watchlist und Portfolio |
 | Aktien | Aktienbewertung | Fairer Wert je Aktie mit DCF, DDM, Residual Income, Multiples und Reverse DCF |
-| | Watchlist | Beobachtete Werte mit Kennzahlen, Sprung in die Bewertung |
+| | Watchlist | Beobachtete Werte mit Kennzahlen, Sprung in die Bewertung; im Browser gespeichert |
 | | Screener | Aktien nach Land, Branche, Börsenwert, KGV, KBV und Dividende filtern |
 | Portfolio | Backtesting | Das Backtesting-Tool aus dem Repository Investmentstool, Funktionen unverändert |
-| | Depot-Check | Alle Einzelaktien des Portfolios bewerten, Eckdaten der ETFs und Fonds |
+| | Depot-Check | Klumpenrisiko nach Land, Branche, Währung und Einzelwert (ETFs durchgeschaut), Einzelaktien bewerten, Eckdaten der ETFs |
 | Rechner | Optionen | Black-Scholes mit Greeks, Auszahlungsprofil, implizite Volatilität, US-Optionsketten |
 | | Anleihen | Kurs und Rendite, Duration, Konvexität, Szenarien |
+| | Steuern | Abgeltungsteuer beim Verkauf (FIFO, Teilfreistellung, Verlusttöpfe), Freibetrag nutzen, Vorabpauschale |
 
 Die Seiten sind verbunden: Aus Watchlist, Screener und Depot-Check springst du mit einem Klick in die
 Aktienbewertung, und Werte lassen sich ins Backtesting-Portfolio übernehmen. Eingaben bleiben beim

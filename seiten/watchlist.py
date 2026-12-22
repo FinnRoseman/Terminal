@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from terminal import daten, markt, ui, zustand
+from terminal import daten, markt, speicher, ui, zustand
 
 st.markdown(ui.kopf_html("Watchlist", "Werte, die du im Blick behalten willst. Wähle eine Zeile aus, um sie zu "
                                       "bewerten, ins Portfolio zu übernehmen oder zu entfernen."),
@@ -35,6 +35,11 @@ with st.expander("Watchlist aus CSV laden"):
         for t in df[spalte].dropna().astype(str):
             zustand.auf_watchlist(t)
         st.rerun()
+
+st.caption("Die Watchlist wird in diesem Browser gespeichert und ist nach dem Neuladen wieder da. Über die CSV-Datei "
+           "kannst du sie zusätzlich sichern oder auf ein anderes Gerät mitnehmen."
+           if speicher.verfuegbar() else
+           "Dein Browser lässt das Speichern gerade nicht zu. Sichere die Watchlist bei Bedarf als CSV-Datei.")
 
 if not wl:
     st.info("Die Watchlist ist leer. Füge oben Ticker hinzu, zum Beispiel aus dem Screener.")

@@ -115,6 +115,70 @@ def infos(tickers) -> dict:
         return dict(zip(tickers, ex.map(info, tickers)))
 
 
+def in_euro(ticker: str, period: str = "5d"):
+    """Kursreihe eines Wertpapiers in Euro. Gibt (Reihe, Originalwährung) zurück, bei Fehlern (None, "").
+
+    Fremdwährungen werden zum jeweiligen Tageskurs umgerechnet (Yahoo-Devisenkurse, z. B. USDEUR=X);
+    Pence-Kurse aus London (GBp) erst durch 100 geteilt.
+    """
+    t = (ticker or "").strip().upper()
+    if not t:
+        return None, ""
+    reihe = kurse([t], period=period)
+    if t not in reihe or reihe[t].dropna().empty:
+        return None, ""
+    s = reihe[t].dropna()
+    waehrung = (info(t).get("currency") or "").strip()
+    w = waehrung
+    if w in ("GBp", "GBX"):
+        s, w = s / 100, "GBP"
+    if w in ("", "EUR"):
+        return s, waehrung or "EUR?"
+    fx = kurse([f"{w.upper()}EUR=X"], period=period)
+    sp = f"{w.upper()}EUR=X"
+    if sp not in fx or fx[sp].dropna().empty:
+        return None, waehrung
+    f = fx[sp].dropna()
+    f.index = pd.to_datetime(f.index).tz_localize(None) if getattr(f.index, "tz", None) else pd.to_datetime(f.index)
+    idx = pd.to_datetime(s.index).tz_localize(None) if getattr(s.index, "tz", None) else pd.to_datetime(s.index)
+    s = pd.Series(s.values, index=idx)
+    kurs = f.reindex(f.index.union(idx)).sort_index().ffill().bfill().reindex(idx)
+    return (s * kurs).dropna(), waehrung
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _fonds(ticker: str) -> dict:
+    fd = _yf().Ticker(ticker).funds_data
+    branchen = dict(getattr(fd, "sector_weightings", None) or {})
+    top = []
+    th = getattr(fd, "top_holdings", None)
+    if th is not None and len(th):
+        for symbol, zeile in th.iterrows():
+            name = zeile.get("Name") if hasattr(zeile, "get") else None
+            anteil = zeile.get("Holding Percent") if hasattr(zeile, "get") else None
+            if anteil is not None:
+                top.append((str(name or symbol), float(anteil)))
+    if not branchen and not top:
+        raise LookupError(f"Keine Fondsdaten für {ticker}.")
+    return {"branchen": branchen, "top": top}
+
+
+def fonds_daten(ticker: str) -> dict:
+    """Branchen (Anteile 0–1) und größte Positionen eines ETFs laut Yahoo; leer, wenn Yahoo nichts liefert."""
+    try:
+        return _fonds(ticker)
+    except Exception:
+        return {}
+
+
+def fonds_daten_alle(tickers) -> dict:
+    tickers = list(dict.fromkeys(tickers))
+    if not tickers:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(3, len(tickers))) as ex:
+        return dict(zip(tickers, ex.map(fonds_daten, tickers)))
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def firma_laden(ticker: str, ltm: bool):
     """Firmendaten für die Bewertung (gemeinsam für Aktienbewertung und Depot-Check)."""

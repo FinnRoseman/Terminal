@@ -1,0 +1,143 @@
+"""Speichert ausgewählte Eingaben dauerhaft im Browser (localStorage), damit sie nach dem Neuladen wieder da sind.
+
+Gespeichert wird nur auf dem Gerät, in dem Browser, mit dem du das Terminal öffnest: die Watchlist, die
+Steuer-Einstellungen, die Käufe im Steuerrechner und die ETF-Zuordnungen im Klumpenrisiko-Check.
+
+Ablauf:
+1. Im ersten Durchlauf einer Sitzung liest eine kleine Komponente (browser_speicher/index.html) den gespeicherten
+   Stand und gibt ihn an Python zurück. ``laden()`` übernimmt ihn in den Session State.
+2. Am Ende jedes Durchlaufs schreibt ``sichern()`` den aktuellen Stand zurück, wenn er sich geändert hat.
+   Geschrieben wird erst, nachdem gelesen wurde – sonst würde der leere Anfangszustand die Daten überschreiben.
+
+Die Funktionen ``stand`` und ``anwenden`` kommen ohne Streamlit aus und sind getestet.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import date, datetime
+
+SCHLUESSEL = "finanzterminal.v1"
+LISTEN = ("watchlist", "steuer_kaeufe")  # Session-State-Einträge, die als Ganzes gespeichert werden
+PRAEFIXE = ("tt_st_", "tt_kr_")  # Eingabefelder: Steuer-Einstellungen, ETF-Zuordnung im Klumpenrisiko-Check
+ZURUECKSETZEN = {"steuer_kaeufe": ("te_kaeufe_start", "te_kaeufe")}  # abhängige Einträge neu aufbauen
+
+GELADEN = "_speicher_geladen"
+AUS = "_speicher_aus"
+ZULETZT = "_speicher_zuletzt"
+_ORDNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "browser_speicher")
+_komponente = None
+
+
+# ----------------------------------------------------------------------------
+# Reine Logik (testbar)
+# ----------------------------------------------------------------------------
+def _jsonfaehig(wert):
+    if isinstance(wert, (date, datetime)):
+        return wert.isoformat()[:10]
+    if isinstance(wert, dict):
+        return {str(k): _jsonfaehig(v) for k, v in wert.items()}
+    if isinstance(wert, (list, tuple)):
+        return [_jsonfaehig(v) for v in wert]
+    if isinstance(wert, float) and wert != wert:  # NaN
+        return None
+    if wert is None or isinstance(wert, (str, int, float, bool)):
+        return wert
+    try:  # numpy-Zahlen, pandas-Zeitstempel
+        return _jsonfaehig(wert.item())
+    except Exception:
+        return str(wert)
+
+
+def stand(zustand) -> dict:
+    """Der zu speichernde Stand aus dem Session State (oder einem gewöhnlichen dict)."""
+    werte = {}
+    for k in list(zustand.keys()):
+        if isinstance(k, str) and k.startswith(PRAEFIXE):
+            werte[k] = _jsonfaehig(zustand[k])
+    out = {"werte": werte}
+    for k in LISTEN:
+        if k in zustand:
+            out[k] = _jsonfaehig(zustand[k])
+    return out
+
+
+def anwenden(daten: dict, zustand) -> None:
+    """Gespeicherten Stand übernehmen. Die Watchlist wird zusammengeführt, alles andere ersetzt."""
+    if not isinstance(daten, dict):
+        return
+    wl = daten.get("watchlist")
+    if isinstance(wl, list):
+        bisher = list(zustand.get("watchlist", []))
+        zustand["watchlist"] = [t for t in wl if isinstance(t, str)] + [t for t in bisher if t not in wl]
+    for k in LISTEN:
+        if k == "watchlist" or k not in daten:
+            continue
+        zustand[k] = daten[k]
+        for abhaengig in ZURUECKSETZEN.get(k, ()):
+            if abhaengig in zustand:
+                del zustand[abhaengig]
+    for k, v in (daten.get("werte") or {}).items():
+        if isinstance(k, str) and k.startswith(PRAEFIXE) and v is not None:
+            zustand[k] = v
+
+
+def als_text(zustand) -> str:
+    return json.dumps(stand(zustand), sort_keys=True, ensure_ascii=False)
+
+
+def schreib_skript(text: str) -> str:
+    """Kleines Skript, das den Stand in den localStorage schreibt (sicher gegen </script> im Text)."""
+    wert = json.dumps(text).replace("</", "<\\/")
+    return (f"<script>try{{window.localStorage.setItem({json.dumps(SCHLUESSEL)},{wert});}}"
+            f"catch(e){{}}</script>")
+
+
+# ----------------------------------------------------------------------------
+# Anbindung an Streamlit
+# ----------------------------------------------------------------------------
+def laden() -> None:
+    """Einmal je Sitzung: gespeicherten Stand aus dem Browser holen. Zu Beginn jedes Durchlaufs aufrufen."""
+    import streamlit as st
+    import streamlit.components.v1 as components
+
+    global _komponente
+    if st.session_state.get(GELADEN):
+        return
+    if _komponente is None:
+        _komponente = components.declare_component("browser_speicher", path=_ORDNER)
+    with st.container(key="io_leser"):
+        antwort = _komponente(schluessel=SCHLUESSEL, key="io_lesen", default=None)
+    if not isinstance(antwort, dict):
+        return  # Browser hat noch nicht geantwortet; die Komponente löst gleich einen neuen Durchlauf aus
+    st.session_state[GELADEN] = True
+    if not antwort.get("ok"):
+        st.session_state[AUS] = True
+        return
+    try:
+        daten = json.loads(antwort.get("daten") or "{}")
+    except (TypeError, ValueError):
+        daten = {}
+    anwenden(daten, st.session_state)
+    st.session_state[ZULETZT] = als_text(st.session_state)
+
+
+def sichern() -> None:
+    """Am Ende eines Durchlaufs: geänderten Stand in den Browser schreiben."""
+    import streamlit as st
+    import streamlit.components.v1 as components
+
+    if not st.session_state.get(GELADEN) or st.session_state.get(AUS):
+        return
+    text = als_text(st.session_state)
+    if text == st.session_state.get(ZULETZT):
+        return
+    st.session_state[ZULETZT] = text
+    with st.container(key="io_schreiber"):
+        components.html(schreib_skript(text), height=0)
+
+
+def verfuegbar() -> bool:
+    """False, wenn der Browser das Speichern verweigert (z. B. privates Fenster mit gesperrtem Speicher)."""
+    import streamlit as st
+    return not st.session_state.get(AUS)
