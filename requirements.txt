@@ -1,3 +1,4 @@
+# Abhängigkeiten des Finanzterminals (Änderungen hier lösen auf Streamlit Cloud einen Neustart aus)
 streamlit>=1.50
 yfinance>=0.2.54
 pandas>=2.1
