@@ -26,6 +26,7 @@ LAND = {
     "Taiwan": "Taiwan", "China": "China", "Hong Kong": "Hongkong", "South Korea": "Südkorea", "Korea": "Südkorea",
     "India": "Indien", "Brazil": "Brasilien", "Singapore": "Singapur", "Israel": "Israel", "Mexico": "Mexiko",
     "South Africa": "Südafrika", "Poland": "Polen", "Greece": "Griechenland", "Bermuda": "Bermuda",
+    "New Zealand": "Neuseeland",
 }
 EURO = {"Deutschland", "Frankreich", "Niederlande", "Spanien", "Italien", "Finnland", "Belgien", "Österreich",
         "Irland", "Portugal", "Luxemburg", "Griechenland", "Übrige Eurozone"}
@@ -33,8 +34,9 @@ WAEHRUNG = {
     "USA": "US-Dollar", "Japan": "Yen", "Vereinigtes Königreich": "Pfund", "Kanada": "Kanada-Dollar",
     "Schweiz": "Franken", "Dänemark": "Dänische Krone", "Schweden": "Schwedische Krone",
     "Norwegen": "Norwegische Krone", "Australien": "Australischer Dollar", "Taiwan": "Taiwan-Dollar",
-    "China": "Renminbi / HK-Dollar", "Hongkong": "Renminbi / HK-Dollar", "Südkorea": "Won", "Indien": "Rupie",
+    "China": "Renminbi / HK-Dollar", "Hongkong": "Hongkong-Dollar", "Südkorea": "Won", "Indien": "Rupie",
     "Brasilien": "Real", "Singapur": "Singapur-Dollar", "Israel": "Schekel", "Bermuda": "US-Dollar",
+    "Neuseeland": "Neuseeland-Dollar",
 }
 SUFFIX_LAND = {
     "DE": "Deutschland", "F": "Deutschland", "MU": "Deutschland", "SG": "Deutschland", "BE": "Deutschland",
@@ -43,7 +45,8 @@ SUFFIX_LAND = {
     "SW": "Schweiz", "VX": "Schweiz", "CO": "Dänemark", "ST": "Schweden", "OL": "Norwegen", "HE": "Finnland",
     "BR": "Belgien", "VI": "Österreich", "LS": "Portugal", "IR": "Irland", "T": "Japan", "HK": "Hongkong",
     "TO": "Kanada", "V": "Kanada", "AX": "Australien", "TW": "Taiwan", "KS": "Südkorea", "KQ": "Südkorea",
-    "NS": "Indien", "BO": "Indien", "SA": "Brasilien", "SS": "China", "SZ": "China",
+    "NS": "Indien", "BO": "Indien", "SA": "Brasilien", "SS": "China", "SZ": "China", "NZ": "Neuseeland",
+    "SI": "Singapur",
 }
 BRANCHE = {  # Yahoo-Sektoren (Aktien) und Schlüssel der Yahoo-Fondsdaten
     "Technology": "IT/Technologie", "Financial Services": "Finanzen", "Industrials": "Industrie",

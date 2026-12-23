@@ -10,6 +10,12 @@ Die Factsheets nennen nur die fünf größten Länder. Weitere Länder sind aus 
   Europe stimmen auf 0,01 Prozentpunkte.
 - MSCI ACWI = 88,76 % MSCI World + 11,24 % MSCI Emerging Markets (aus dem USA-Anteil); Gegenprobe Taiwan 3,06 %.
 FTSE All-World und STOXX Europe 600 sind sehr ähnlich zusammengesetzt und werden mit ACWI bzw. MSCI Europe genähert.
+
+Asien-Pazifik, ebenfalls Stand 30.11.2026:
+- MSCI Japan und MSCI Pacific ex Japan laut MSCI-Factsheet.
+- FTSE Developed Asia Pacific ex Japan (z. B. Vanguard-ETF): Länder und größte Positionen laut Vanguard. Anders als bei
+  MSCI zählt Südkorea hier zu den Industrieländern. Die Branchen sind aus MSCI Korea (46,34 %) und MSCI Pacific ex
+  Japan (53,66 %, gleiche Länder wie der Rest des Index) gemischt.
 """
 from __future__ import annotations
 
@@ -72,6 +78,27 @@ INDIZES = {
                 ("TotalEnergies", 2.39), ("Iberdrola", 2.27), ("Schneider Electric", 1.93), ("BBVA", 1.93),
                 ("Air Liquide", 1.86)],
     },
+    "MSCI Japan": {
+        "laender": {"Japan": 100.0},
+        "branchen": _b(15.87, 19.3, 24.17, 6.34, 16.69, 6.18, 3.84, 0.9, 3.71, 1.03, 1.98),
+        "top": [("Mitsubishi UFJ Financial", 4.41), ("Toyota Motor", 4.11), ("Sony", 3.30), ("Hitachi", 3.10),
+                ("Recruit", 2.90), ("Sumitomo Mitsui Financial", 2.86), ("Advantest", 2.62), ("Tokyo Electron", 2.47),
+                ("Mizuho Financial", 2.34), ("Mitsubishi Shoji", 2.06)],
+    },
+    "Pazifik ohne Japan (MSCI Pacific ex Japan)": {
+        "laender": {"Australien": 63.81, "Hongkong": 18.45, "Singapur": 15.91, "Neuseeland": 1.83},
+        "branchen": _b(0.73, 45.8, 9.69, 4.66, 6.05, 2.26, 2.98, 2.74, 14.71, 3.56, 6.84),
+        "top": [("Commonwealth Bank of Australia", 8.85), ("BHP", 8.79), ("DBS", 4.97), ("AIA", 4.62),
+                ("Westpac Banking", 3.84), ("ANZ", 3.69), ("National Australia Bank", 3.58), ("OCBC", 3.20),
+                ("CSL", 3.09), ("Wesfarmers", 2.77)],
+    },
+    "Asien-Pazifik entwickelt ohne Japan (FTSE Developed Asia Pacific ex Japan)": {
+        "laender": {"Südkorea": 46.34, "Australien": 34.71, "Hongkong": 10.35, "Singapur": 7.50, "Neuseeland": 1.10},
+        "branchen": _b(32.07, 28.31, 10.7, 3.62, 5.19, 2.12, 2.17, 1.74, 8.4, 2.03, 3.67),
+        "top": [("Samsung Electronics", 16.39), ("SK Hynix", 11.51), ("Commonwealth Bank of Australia", 4.04),
+                ("BHP", 4.03), ("DBS", 2.23), ("AIA", 2.11), ("Westpac Banking", 1.75), ("ANZ", 1.69),
+                ("National Australia Bank", 1.63)],
+    },
 }
 # Alphabet A und C sind zusammengefasst, Samsung Stamm- und Vorzugsaktien ebenso.
 
@@ -113,6 +140,9 @@ TICKER = {
 
 # Namensbestandteile -> Index, in dieser Reihenfolge geprüft (spezifisch vor allgemein)
 NAMEN = [
+    (("developed asia", "dev asia", "developed apac", "asia pacific ex japan", "asia pacific ex-japan"),
+     "Asien-Pazifik entwickelt ohne Japan (FTSE Developed Asia Pacific ex Japan)"),
+    (("pacific ex japan", "pacific ex-japan", "pacific ex jp"), "Pazifik ohne Japan (MSCI Pacific ex Japan)"),
     (("all-world", "all world", "acwi", "all country", "ftse global all cap"), "MSCI ACWI (Welt inkl. Schwellenländer)"),
     (("emerging", " em ", "em imi", "schwellenl"), "MSCI Emerging Markets"),
     (("msci world", "ftse developed world", "developed world"), "MSCI World"),
@@ -138,4 +168,7 @@ def erkennen(ticker: str, name: str = "") -> str | None:
     for woerter, index in NAMEN:
         if any(w in n for w in woerter):
             return index
+    # Japan zuletzt, damit „ex Japan“ (z. B. MSCI World ex Japan) nicht als Japan-ETF gilt
+    if any(w in n for w in (" japan", "nikkei", "topix")) and not any(w in n for w in ("ex japan", "ex-japan")):
+        return "MSCI Japan"
     return None

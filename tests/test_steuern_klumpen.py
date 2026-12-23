@@ -276,3 +276,35 @@ def test_backtesting_kennt_alle_waehrungen():
     text = (pathlib.Path(__file__).resolve().parent.parent / "seiten" / "backtesting.py").read_text(encoding="utf-8")
     paare = set(re.findall(r'"(\w+)EUR=X": \(', text))
     assert set(depot.BACKTEST_WAEHRUNGEN) <= paare
+
+
+@pytest.mark.parametrize("name,erwartet", [
+    ("Vanguard FTSE Developed Asia Pacific ex Japan UCITS ETF", "Asien-Pazifik entwickelt ohne Japan (FTSE Developed Asia Pacific ex Japan)"),
+    ("Xtrackers MSCI Pacific ex Japan UCITS ETF", "Pazifik ohne Japan (MSCI Pacific ex Japan)"),
+    ("iShares Core MSCI Pacific ex-Japan UCITS ETF", "Pazifik ohne Japan (MSCI Pacific ex Japan)"),
+    ("iShares Core MSCI Japan IMI UCITS ETF", "MSCI Japan"),
+    ("Vanguard FTSE Japan UCITS ETF", "MSCI Japan"),
+    ("iShares Nikkei 225 UCITS ETF", "MSCI Japan"),
+])
+def test_asien_etfs_erkennen(name, erwartet):
+    assert indexdaten.erkennen("X", name) == erwartet
+
+
+def test_ex_japan_ist_kein_japan_etf():
+    assert indexdaten.erkennen("X", "iShares MSCI World ex Japan") != "MSCI Japan"
+
+
+def test_einzelwerte_je_index_eindeutig():
+    """Die größten Werte eines Index dürfen beim Namensabgleich nicht ineinanderfallen."""
+    for index, d in indexdaten.INDIZES.items():
+        schl = [klumpen.schluessel(n) for n, _ in d["top"]]
+        for i, a in enumerate(schl):
+            for b in schl[i + 1:]:
+                assert not klumpen.gleich(a, b), (index, a, b)
+
+
+def test_waehrungen_asien():
+    e = klumpen.durchschauen([(1.0, klumpen.aus_index("Asien-Pazifik entwickelt ohne Japan (FTSE Developed Asia Pacific ex Japan)"), False)])
+    assert e.waehrungen["Won"] == pytest.approx(46.34, abs=0.01)
+    assert e.waehrungen["Neuseeland-Dollar"] == pytest.approx(1.10, abs=0.01)
+    assert e.einzelwerte.iloc[0]["Name"] == "Samsung Electronics"

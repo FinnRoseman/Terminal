@@ -75,7 +75,9 @@ UEBRIGE = {klumpen.NICHT, "Übrige", "Übrige Länder", "Übrige Währungen"}
 st.subheader("Klumpenrisiko")
 st.caption("Wie viel deines Portfolios am Ende in einem Land, einer Branche, einer Währung oder einer Firma steckt. "
            "ETFs werden dafür in ihre Bestandteile zerlegt.")
-fonds_alle = [t for t, _, csv in positionen if not csv and infos.get(t, {}).get("quoteType") in ("ETF", "MUTUALFUND")]
+# ETFs und Fonds, dazu Positionen, deren Art Yahoo gerade nicht nennt – auch die kannst du einem Index zuordnen
+fonds_alle = [t for t, _, csv in positionen
+              if not csv and (infos.get(t, {}).get("quoteType") or "") in ("ETF", "MUTUALFUND", "")]
 with st.spinner("Lade Fondsdaten …"):
     fonds_yahoo = daten.fonds_daten_alle(fonds_alle)
 ergebnis_bereich = st.container()
@@ -93,7 +95,7 @@ def zusammensetzung(t: str, csv: bool) -> klumpen.Zusammensetzung:
     art = i.get("quoteType") or ""
     if art == "EQUITY":
         return klumpen.aktie(i, t)
-    if art not in ("ETF", "MUTUALFUND"):
+    if art not in ("ETF", "MUTUALFUND", ""):
         return klumpen.sonstige(art)
     wahl = st.session_state.get(f"tt_kr_{t}", AUTO)
     if wahl in indexdaten.INDIZES:
