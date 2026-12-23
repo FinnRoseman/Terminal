@@ -20,7 +20,7 @@ Asien-Pazifik, ebenfalls Stand 30.11.2026:
 from __future__ import annotations
 
 STAND = "30.11.2026"
-QUELLE = "MSCI-Index-Factsheets"
+QUELLE = "Factsheets von MSCI und Vanguard"
 
 BRANCHEN = ["IT/Technologie", "Finanzen", "Industrie", "Gesundheit", "Zyklischer Konsum", "Kommunikation",
             "Basiskonsum", "Energie", "Grundstoffe", "Versorger", "Immobilien"]
