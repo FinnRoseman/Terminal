@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
-from terminal import daten, ui, zustand
+from terminal import daten, depot, ui, zustand
 
 st.markdown(ui.kopf_html("Nachrichten", "Aktuelle Schlagzeilen mit Link zum Originalartikel. Sortiert nach Zeit, "
                                         "neueste zuerst."), unsafe_allow_html=True)
@@ -44,10 +44,21 @@ with markt_tab:
         st.caption("Nicht erreichbar: " + ", ".join(fehlend) + ".")
 
 with werte_tab:
-    tickers = list(dict.fromkeys([t for t, _, csv in zustand.portfolio() if not csv] + zustand.watchlist()))
+    # Deine Werte: die Positionen aus Mein Depot, dazu die Watchlist (nicht mehr das Backtesting-Portfolio)
+    tickers = list(dict.fromkeys(list(depot.kaeufe_je_ticker(st.session_state.get("depot_kaeufe")))
+                                 + zustand.watchlist()))
     if not tickers:
-        st.info("Noch keine Werte. Füge im Backtesting Positionen hinzu oder lege eine Watchlist an.")
+        st.info("Noch keine Werte. Trag dein Depot unter Mein Depot ein oder lege eine Watchlist an.")
+        st.page_link("seiten/depot.py", label="Zu Mein Depot", icon=":material/account_balance_wallet:")
     else:
+        # Gemerkte Auswahl an die aktuellen Werte anpassen: Verschwundene raus, neu hinzugekommene rein
+        bekannt = st.session_state.get("_news_optionen", [])
+        if "tt_news_werte" in st.session_state:
+            auswahl = [t for t in (st.session_state["tt_news_werte"] or []) if t in tickers]
+            neu = [t for t in tickers if t not in bekannt and t not in auswahl]
+            st.session_state["tt_news_werte"] = auswahl + neu[:max(0, 12 - len(auswahl))]
+        st.session_state["_news_optionen"] = tickers
+        st.caption("Aus Mein Depot und deiner Watchlist.")
         gewaehlt = st.pills("Werte", tickers, selection_mode="multi", default=tickers[:12], key="tt_news_werte")
         with st.spinner("Lade Meldungen …"):
             meldungen = [m for t in (gewaehlt or []) for m in daten.news(t)]
