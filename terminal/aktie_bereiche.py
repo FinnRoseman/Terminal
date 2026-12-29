@@ -34,6 +34,13 @@ INDEX_NAMEN = {"^GSPC": "S&P 500", "^STOXX50E": "Euro Stoxx 50", "^GDAXI": "DAX"
                "^OMXC25": "OMX Kopenhagen 25", "^OMX": "OMX Stockholm 30", "^N225": "Nikkei 225", "^HSI": "Hang Seng",
                "^GSPTSE": "S&P/TSX", "^AXJO": "S&P/ASX 200", "^FCHI": "CAC 40", "^AEX": "AEX", "^IBEX": "IBEX 35",
                "FTSEMIB.MI": "FTSE MIB", "^NDX": "Nasdaq 100"}
+BOERSEN = {"NMS": "Nasdaq", "NGM": "Nasdaq", "NCM": "Nasdaq", "NYQ": "NYSE", "ASE": "NYSE American",
+           "PCX": "NYSE Arca", "GER": "Xetra", "FRA": "Frankfurt", "STU": "Stuttgart", "MUN": "München", "BER": "Berlin",
+           "DUS": "Düsseldorf", "HAM": "Hamburg", "HAN": "Hannover", "LSE": "London", "IOB": "London", "PAR": "Paris",
+           "AMS": "Amsterdam", "BRU": "Brüssel", "LIS": "Lissabon", "MIL": "Mailand", "MCE": "Madrid", "EBS": "SIX Swiss",
+           "VTX": "SIX Swiss", "CPH": "Kopenhagen", "STO": "Stockholm", "OSL": "Oslo", "HEL": "Helsinki", "VIE": "Wien",
+           "JPX": "Tokio", "TYO": "Tokio", "HKG": "Hongkong", "TOR": "Toronto", "ASX": "Sydney", "KSC": "Seoul",
+           "TAI": "Taiwan", "NSI": "Indien (NSE)", "BSE": "Indien (BSE)", "SAO": "São Paulo"}
 LAENDER_INDEX = {"Germany": "^GDAXI", "France": "^FCHI", "Netherlands": "^AEX", "Spain": "^IBEX", "Italy": "FTSEMIB.MI"}
 # Feste Reihenfolge für Vergleichslinien (Referenzpalette, geprüft); die Aktie selbst immer dunkelblau
 VERGLEICH_FARBEN = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]
@@ -224,7 +231,8 @@ def kopf(a: Aktie) -> None:
             stand = ""
     if not stand and len(a.close):
         stand = f"Schlusskurs vom {a.close.index[-1]:%d.%m.%Y}"
-    meta = [("Börse", i.get("fullExchangeName") or i.get("exchange") or ""), ("Währung", a.w),
+    boerse = i.get("fullExchangeName") or BOERSEN.get(i.get("exchange", ""), i.get("exchange") or "")
+    meta = [("Börse", boerse), ("Währung", a.w),
             ("Sektor", a.f.sektor), ("Branche", a.f.branche), ("Land", a.f.land or i.get("country", ""))]
     html(u.kopf_html(a.name, a.ticker, meta, ui.kurs_text(kurs), a.w, aend,
                      u.vz(kurs - vortag, 2, einheit="", faktor=1) if kurs and vortag else "", stand))
