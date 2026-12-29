@@ -73,9 +73,9 @@ color:#5D6878;white-space:nowrap;margin:0}
 
 /* Kennzahlenleiste */
 .ak-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));border-top:1px solid #D5DBE3;
-border-bottom:1px solid #D5DBE3;margin:.2rem 0 1.2rem}
-.ak-kpis>div{padding:.85rem 1rem .8rem 0;min-width:0}
-.ak-kpis>div+div{padding-left:1rem;border-left:1px solid #EDF0F4}
+border-bottom:1px solid #D5DBE3;margin:.2rem 0 1.2rem -1rem;clip-path:inset(0 0 0 calc(1rem + 1px))}
+/* Jede Kachel hat links eine Trennlinie; die der ersten Spalte (auch nach einem Umbruch) liegt im abgeschnittenen Rand */
+.ak-kpis>div{padding:.85rem 1rem .8rem;min-width:0;border-left:1px solid #EDF0F4}
 .ak-kpis .l{font-size:.78rem;color:#5D6878;line-height:1.25;hyphens:auto}
 .ak-kpis .w{font-size:clamp(1.15rem,1.75vw,1.45rem);font-weight:700;color:#14284B;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums;
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
