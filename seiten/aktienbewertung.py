@@ -1,4 +1,8 @@
-"""Seite Aktienbewertung: fairer Wert je Aktie aus Sicht eines Aktionärs (wie aktienbewertung.streamlit.app).
+"""Seite Aktienbewertung: Aktienanalyse in Bereichen (Überblick, Aktienkurs, Financials, Bewertung …).
+
+Aufbau wie bei großen Research-Portalen: Kopf mit Kurs, Bereichsleiste, je Bereich Kennzahlen, Diagramme und Tabellen
+aus Yahoo Finance. Im Bereich Bewertung steht das Bewertungsmodell (fairer Wert je Aktie aus Sicht eines Aktionärs,
+wie aktienbewertung.streamlit.app). Gezeigt wird immer nur der gewählte Bereich, das hält die Seite schnell.
 
 Alle Schlüssel im Session State beginnen mit „ab_“, damit sie sich nicht mit dem Backtesting überschneiden.
 Andere Seiten springen hierher, indem sie ab_ticker_feld und ab_auto_los setzen (terminal.zustand.zur_bewertung).
@@ -16,6 +20,8 @@ from bewertung.auswahl import GEWICHTE, TYPEN, Annahmen, Kapitalkosten, klassifi
 from bewertung.design import FARBEN, geld, pct, zahl
 from bewertung.modelle import JAHRE, MULTIPLES, Prognose, _zweistufig
 from bewertung.peers import peer_vorschlag
+from terminal import aktie_bereiche as bereiche
+from terminal import aktie_ui as au
 from terminal import daten as td
 from terminal import zustand
 
@@ -64,6 +70,50 @@ def beispiel_gewaehlt():
         st.session_state.ab_auto_los = True
 
 
+def wechseln(ticker: str):
+    """Anderen Ticker laden (z. B. denselben Wert an einer anderen Börse)."""
+    st.session_state.ab_ticker_feld = ticker
+    st.session_state.ab_auto_los = True
+
+
+def zur_bewertung():
+    st.session_state.ab_bereich = "Bewertung"
+
+
+def ergebnis_merken(f, e, standard: bool) -> dict:
+    erg = dict(ticker=f.ticker, fair_value=e.fair_value, low=e.low, high=e.high, upside=e.upside,
+               kaufgrenze=e.kaufgrenze, urteil=e.urteil.partition(" – ")[0], standard=standard)
+    st.session_state.ab_ergebnis = erg
+    return erg
+
+
+def standard_ergebnis():
+    """Fairer Wert für den Überblick: der zuletzt im Bereich Bewertung berechnete, sonst mit Standardannahmen."""
+    f = st.session_state.ab_firma
+    erg = st.session_state.get("ab_ergebnis")
+    if erg and erg.get("ticker") == f.ticker:
+        return erg
+    try:
+        text = st.session_state.get("ab_peer_text", "")
+        tickers = tuple(dict.fromkeys(x.strip().upper() for x in text.split(",") if x.strip()))
+        pdf = peers_laden(tickers) if tickers else pd.DataFrame()
+        pok = pdf[pdf["Status"] == "ok"] if len(pdf) else pdf
+        e = bewerte(f, st.session_state.ab_ann0, st.session_state.ab_kk0, st.session_state.ab_typ_erkannt, pok)
+    except Exception:
+        return None
+    return ergebnis_merken(f, e, standard=True)
+
+
+def bewertung_kopf(f, e, sicherheitsmarge: float) -> str:
+    """Urteil, Kennzahlen und Skala des Bewertungsmodells (ohne den Firmennamen, der steht schon im Seitenkopf)."""
+    return ('<div class="ab"><div class="ab-kopf"><div>'
+            '<div class="ab-name" role="heading" aria-level="2">Eigener fairer Wert</div>'
+            f'<div class="ab-meta">{d._meta_html(f)}</div></div>{d.urteil_html(e)}</div>'
+            + d.zahlen_html(f, e, sicherheitsmarge)
+            + d.skala_html(f.kurs, e.fair_value, e.low, e.high, e.kaufgrenze, f.waehrung)
+            + "</div>")
+
+
 # ============================================================================
 # Suchzeile. Das Feld hat einen festen Schlüssel: So bleibt eine neue Eingabe beim ersten Enter erhalten.
 # ============================================================================
@@ -96,6 +146,7 @@ if los and eingabe.strip():
         firma_laden.clear()  # unvollständige Daten nicht zwischenspeichern, damit „Bewerten“ neu lädt
     if firma is not None:
         zuruecksetzen()
+        st.session_state.pop("ab_ergebnis", None)
         typ0 = klassifiziere(firma)
         ann0, kk0, notizen0 = standard_annahmen(firma, typ0)
         st.session_state.update(ab_ticker=t, ab_firma=firma, ab_typ_erkannt=typ0, ab_ann0=ann0, ab_kk0=kk0,
@@ -119,6 +170,39 @@ typ_erkannt = st.session_state.ab_typ_erkannt
 w = f.waehrung
 labels = jahreslabels(f)
 
+# ============================================================================
+# Kopf, Knöpfe und Bereichsleiste
+# ============================================================================
+html(au.CSS)
+with st.spinner(f"Lade {f.name or f.ticker} …"):
+    aktie = bereiche.laden(f, typ_erkannt == "finanz", standard_ergebnis)
+bereiche.kopf(aktie)
+if ohne_stammdaten(f):
+    st.warning("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, Analystenschätzungen). "
+               "Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. "
+               "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
+               + (f" Fehlermeldung von Yahoo: {f.yahoo_fehler}" if getattr(f, "yahoo_fehler", "") else ""))
+b = st.columns([1.5, 1.7, 5])
+if b[0].button("Auf die Watchlist", icon=":material/visibility:", key="tb_ab_wl"):
+    st.toast("Zur Watchlist hinzugefügt." if zustand.auf_watchlist(f.ticker) else "Steht schon auf der Watchlist.")
+if b[1].button("Ins Portfolio", icon=":material/add_chart:", key="tb_ab_pf"):
+    st.toast("Steht jetzt im Backtesting." if zustand.ins_portfolio(f.ticker) else "Ist schon im Portfolio.")
+
+if st.session_state.get("ab_bereich") not in bereiche.BEREICHE:
+    st.session_state.pop("ab_bereich", None)
+with st.container(key="ak_nav"):
+    bereich = st.radio("Bereich", bereiche.BEREICHE, horizontal=True, key="ab_bereich",
+                       label_visibility="collapsed")
+
+if bereich != "Bewertung":
+    bereiche.zeigen(bereich, aktie, zur_bewertung, wechseln)
+    html(d.FUSS)
+    st.stop()
+
+# ============================================================================
+# Bewertung: Multiples im Zeitverlauf, dann das eigene Bewertungsmodell
+# ============================================================================
+bereiche.sicher("Multiples", bereiche.bewertung_multiples, aktie)
 kopf = st.container()  # wird gefüllt, sobald das Ergebnis feststeht
 tab_beg, tab_ann, tab_det, tab_rev, tab_peer, tab_dat = st.tabs(
     ["Begründung", "Annahmen", "Methoden im Detail", "Reverse DCF", "Peers", "Daten"])
@@ -277,17 +361,12 @@ ann = Annahmen(
     sicherheitsmarge=mos, fcfe_reverse=fcfe_rev, reverse_jahre=jahre_rev)
 
 e = bewerte(f, ann, kk, typ, peers_ok, gewichte=gewichte, multiple_gewichte=mult_gewichte)
+ergebnis_merken(f, e, standard=False)
 
 # ============================================================================
 # Kopf: Urteil, Kennzahlen, Skala, Methodenmix und Reverse DCF auf einen Blick
 # ============================================================================
 with kopf:
-    yahoo_fehler = getattr(f, "yahoo_fehler", "")
-    if ohne_stammdaten(f):
-        st.warning("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, Analystenschätzungen). "
-                   "Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. "
-                   "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
-                   + (f" Fehlermeldung von Yahoo: {yahoo_fehler}" if yahoo_fehler else ""))
     if ohne_stammdaten(f) or getattr(f, "ersatzdaten", False):
         with st.expander("Technische Details für die Fehlersuche"):
             st.json(td.diagnose())
@@ -297,15 +376,10 @@ with kopf:
         st.info("Yahoo hat die ausführlichen Stammdaten nicht geliefert. Name, Branche und Multiples kommen deshalb "
                 "aus Ersatzquellen von Yahoo, das Beta wird aus den Kursen geschätzt. Nur Analystenschätzungen fehlen; "
                 "das Wachstum kommt aus der Historie. Prüf es bei Bedarf im Reiter Annahmen.")
-    html(d.kopf_html(f, e, ann.sicherheitsmarge))
+    html(bewertung_kopf(f, e, ann.sicherheitsmarge))
     html(d.felder_html(
         d.methodenmix_html(e, GEWICHTE[typ], gewichte, typ != typ_erkannt, w),
         d.reverse_html(e.reverse, f, kk.ke, ann.reverse_jahre, typ == "finanz")))
-    b = st.columns([1.5, 1.7, 5])
-    if b[0].button("Auf die Watchlist", icon=":material/visibility:", key="tb_ab_wl"):
-        st.toast("Zur Watchlist hinzugefügt." if zustand.auf_watchlist(f.ticker) else "Steht schon auf der Watchlist.")
-    if b[1].button("Ins Portfolio", icon=":material/add_chart:", key="tb_ab_pf"):
-        st.toast("Steht jetzt im Backtesting." if zustand.ins_portfolio(f.ticker) else "Ist schon im Portfolio.")
 
 
 # ============================================================================
