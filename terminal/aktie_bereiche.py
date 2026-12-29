@@ -1328,7 +1328,8 @@ def dividende(a: Aktie) -> None:
         fwd = None
     kpis = [dict(l="Rendite", w=u.p(dv["rendite"], 2), h="Zahlungen der letzten 12 Monate zum Kurs"),
             dict(l="Dividende 12 Monate", w=zahl(dv['ttm'], 2),
-                 h=f"{a.w}, {dv['zahlungen_pro_jahr']} Zahlungen pro Jahr" if dv["zahlungen_pro_jahr"] else a.w)]
+                 h=(f"{a.w}, {dv['zahlungen_pro_jahr']} " + ("Zahlung" if dv["zahlungen_pro_jahr"] == 1 else "Zahlungen")
+                    + " pro Jahr") if dv["zahlungen_pro_jahr"] else a.w)]
     if fwd:
         kpis.append(dict(l="Erwartete Rendite", w=u.p(fwd, 2), h=f"angekündigt {zahl(vorw, 2)} {a.w} pro Jahr"))
     kpis += [dict(l="Wachstum pro Jahr", w=u.vz(dv["wachstum_5j"]) if dv["wachstum_5j"] is not None else "–",
