@@ -46,7 +46,9 @@ letter-spacing:-.01em}
 .st-key-ak_nav{border-bottom:1px solid #D5DBE3;margin-bottom:1.3rem;gap:0}
 .st-key-ak_nav [data-testid="stRadio"]>label,.st-key-ak_nav [data-testid="stWidgetLabel"]{display:none}
 .st-key-ak_nav [data-testid="stRadio"],.st-key-ak_nav [data-testid="stRadio"]>div{width:100%;max-width:100%;min-width:0}
-.st-key-ak_nav [role="radiogroup"]{display:flex;flex-wrap:wrap !important;gap:0 !important;max-width:100%;min-width:0}
+.st-key-ak_nav [role="radiogroup"]{display:flex;flex-wrap:wrap !important;gap:0 !important;max-width:100%;min-width:0;
+position:relative}
+.st-key-ak_nav [role="radiogroup"]>div,.st-key-ak_nav [data-testid="stRadioOption"]{position:relative}
 @media (max-width:640px){.st-key-ak_nav [role="radiogroup"]{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:thin}}
 .st-key-ak_nav [role="radiogroup"]>div{flex:0 0 auto;margin:0 !important}
 .st-key-ak_nav [data-testid="stRadioOption"],.st-key-ak_nav [role="radiogroup"]>label{margin:0 !important;
