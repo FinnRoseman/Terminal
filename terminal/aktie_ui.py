@@ -43,11 +43,13 @@ letter-spacing:-.01em}
 /* Bereichsleiste: Radio-Gruppe als Reiter mit Unterstrich (react-aria-Aufbau von Streamlit und älterer Aufbau) */
 .st-key-ak_nav{border-bottom:1px solid #D5DBE3;margin-bottom:1.3rem;gap:0}
 .st-key-ak_nav [data-testid="stRadio"]>label,.st-key-ak_nav [data-testid="stWidgetLabel"]{display:none}
-.st-key-ak_nav [role="radiogroup"]{display:flex;flex-wrap:nowrap !important;overflow-x:auto;gap:0 !important;
-scrollbar-width:thin;padding-bottom:1px}
+.st-key-ak_nav [data-testid="stRadio"],.st-key-ak_nav [data-testid="stRadio"]>div{width:100%;max-width:100%;min-width:0}
+.st-key-ak_nav [role="radiogroup"]{display:flex;flex-wrap:wrap !important;gap:0 !important;max-width:100%;min-width:0}
+@media (max-width:640px){.st-key-ak_nav [role="radiogroup"]{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:thin}}
 .st-key-ak_nav [role="radiogroup"]>div{flex:0 0 auto;margin:0 !important}
 .st-key-ak_nav [data-testid="stRadioOption"],.st-key-ak_nav [role="radiogroup"]>label{margin:0 !important;
-padding:.55rem .8rem .6rem !important;white-space:nowrap;border-bottom:2px solid transparent;cursor:pointer;gap:0}
+padding:.5rem .75rem .55rem !important;white-space:nowrap;border-bottom:2px solid transparent;cursor:pointer;gap:0;
+background:transparent !important;box-shadow:none !important;outline:none;border-radius:0 !important}
 .st-key-ak_nav [data-testid="stRadioOption"]>div>div:not([data-testid]),
 .st-key-ak_nav [role="radiogroup"]>label>div:first-child:not(:has([data-testid])){display:none}
 .st-key-ak_nav [data-testid="stRadioOption"] p,.st-key-ak_nav [role="radiogroup"]>label p{font-size:.92rem;font-weight:550;
@@ -66,7 +68,7 @@ color:#5D6878;white-space:nowrap;margin:0}
 .ak-h3{font-weight:700;font-size:1rem;color:#1E2633;margin:1rem 0 .35rem}
 
 /* Kennzahlenleiste */
-.ak-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));border-top:1px solid #D5DBE3;
+.ak-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));border-top:1px solid #D5DBE3;
 border-bottom:1px solid #D5DBE3;margin:.2rem 0 1.2rem}
 .ak-kpis>div{padding:.85rem 1rem .8rem 0;min-width:0}
 .ak-kpis>div+div{padding-left:1rem;border-left:1px solid #EDF0F4}
@@ -89,7 +91,9 @@ font-size:.88rem;align-items:baseline}
 
 /* Tabellen */
 .ak-tw{overflow-x:auto;margin:.2rem 0 1rem}
-table.ak-t{border-collapse:collapse;width:100%;font-size:.87rem;font-variant-numeric:tabular-nums}
+table.ak-t{border-collapse:collapse;width:100%;font-size:.87rem;font-variant-numeric:tabular-nums;border:0 !important;
+margin:0 !important}
+table.ak-t th,table.ak-t td{border-left:0 !important;border-right:0 !important;border-top:0 !important;background:transparent}
 table.ak-t th{font-weight:600;font-size:.76rem;color:#5D6878;text-align:right;padding:.4rem .6rem;border-bottom:1px solid #D5DBE3;
 white-space:nowrap}
 table.ak-t td{text-align:right;padding:.42rem .6rem;border-bottom:1px solid #EDF0F4;white-space:nowrap;color:#1E2633}

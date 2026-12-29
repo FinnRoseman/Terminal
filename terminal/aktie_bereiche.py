@@ -1103,9 +1103,12 @@ def bewertung_multiples(a: Aktie) -> None:
         toene[name] = ["", "", "", "", "", "" if rel is None else ("plus" if guenstig else "minus")]
     spalten = ["Aktuell", f"Median seit {seit}", "Tief", "Hoch", "Perzentil", "gegen Median"]
     tab = pd.DataFrame(zeilen, index=spalten).T
+    yahoo_lang = "KGV" in hist and ok(a.bh) and len(hist["KGV"].dropna()) and \
+        (hist["KGV"].dropna().index.month % 3 == 0).all()
+    stichtage = "Quartalsenden" if yahoo_lang else "Monatsenden"
     html(u.h_html(f"Bewertung von {a.name}",
-                  "Multiples heute im Vergleich zur eigenen Geschichte (Quartalsenden laut Yahoo). Perzentil 80 % "
-                  "heißt: teurer als in 80 % der Quartale. Grün: günstiger als üblich.", erst=True))
+                  f"Multiples heute im Vergleich zur eigenen Geschichte ({stichtage} seit {seit}). Perzentil 80 % heißt: "
+                  f"teurer als an 80 % der {stichtage}. Grün: günstiger als üblich.", erst=True))
     kp = []
     for name in ("KGV", "KGV erwartet", "EV/EBIT", "KCV (Kurs/FCF)", "KUV", "Dividendenrendite"):
         if name in zeilen:
@@ -1133,7 +1136,6 @@ def bewertung_multiples(a: Aktie) -> None:
         stil(fig, 320, prozent=prozent)
         fig.update_layout(margin=dict(l=8, r=80, t=18, b=36))
         diagramm(fig)
-    yahoo_lang = ok(a.bh) and len(a.bh) > 13
     html(u.fuss_html(("Historie laut Yahoo (Quartalsenden); KCV, EV/EBIT, FCF- und Dividendenrendite selbst berechnet "
                       if yahoo_lang else "Historie selbst berechnet: Monatsschlusskurs mal Aktienanzahl ")
                      + "zum zuletzt berichteten Geschäftsjahr. Heutige Werte auf Basis der letzten zwölf Monate."))
