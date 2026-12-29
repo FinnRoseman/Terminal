@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from typing import Optional
 
 import pandas as pd
@@ -14,6 +15,7 @@ import pandas as pd
 from bewertung.design import zahl
 
 esc = html.escape
+_ZAHL = re.compile(r"^[−+\-–]?\s*[\d–]")
 
 # Reihenfolge fest (Umsatz, EBIT, Gewinn), geprüft auf Farbfehlsichtigkeit; Schätzungen gleiche Farbe mit Schraffur
 REIHEN = {"umsatz": "#0A7299", "ebit": "#12A06A", "gewinn": "#93BD2A"}
@@ -72,8 +74,8 @@ color:#5D6878;white-space:nowrap;margin:0}
 border-bottom:1px solid #D5DBE3;margin:.2rem 0 1.2rem}
 .ak-kpis>div{padding:.85rem 1rem .8rem 0;min-width:0}
 .ak-kpis>div+div{padding-left:1rem;border-left:1px solid #EDF0F4}
-.ak-kpis .l{font-size:.78rem;color:#5D6878;line-height:1.25}
-.ak-kpis .w{font-size:1.4rem;font-weight:700;color:#14284B;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums;
+.ak-kpis .l{font-size:.78rem;color:#5D6878;line-height:1.25;hyphens:auto}
+.ak-kpis .w{font-size:clamp(1.15rem,1.75vw,1.45rem);font-weight:700;color:#14284B;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums;
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ak-kpis .h{font-size:.76rem;color:#5D6878;margin-top:.1rem;line-height:1.3}
 
@@ -98,8 +100,9 @@ table.ak-t th{font-weight:600;font-size:.76rem;color:#5D6878;text-align:right;pa
 white-space:nowrap}
 table.ak-t td{text-align:right;padding:.42rem .6rem;border-bottom:1px solid #EDF0F4;white-space:nowrap;color:#1E2633}
 table.ak-t th:first-child,table.ak-t td:first-child{text-align:left;padding-left:0}
-table.ak-t td:first-child{white-space:normal;min-width:10rem}
+table.ak-t td:first-child{white-space:normal;min-width:6rem}
 table.ak-t tr.fett td{font-weight:700}
+table.ak-t th.txt,table.ak-t td.txt{text-align:left;white-space:normal}
 table.ak-t tr.ein td:first-child{padding-left:1rem;color:#5D6878}
 table.ak-t th.sch,table.ak-t td.sch{background:#F5F8F7;color:#5D6878;font-style:italic}
 table.ak-t tbody tr:hover td{background:#F7F9FB}
@@ -111,10 +114,9 @@ table.ak-t a{color:#14284B}
 .ak-fuss{font-size:.76rem;color:#8792A2;margin:.2rem 0 1rem}
 
 /* Monate mit Dividende */
-.ak-monate{display:grid;grid-template-columns:repeat(12,minmax(2.2rem,1fr));gap:4px;margin:.3rem 0 1rem;max-width:44rem}
+.ak-monate{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:.3rem 0 1rem;max-width:22rem}
 .ak-monate>div{text-align:center;font-size:.78rem;padding:.5rem 0;border-radius:4px;background:#F0F2F5;color:#8792A2}
 .ak-monate>div.ja{background:#12A06A;color:#fff;font-weight:700}
-@media (max-width:640px){.ak-monate{grid-template-columns:repeat(6,1fr)}}
 
 /* Balken (Anteile, Punkte) */
 .ak-balken>div{display:grid;grid-template-columns:minmax(7rem,1.2fr) minmax(5rem,2fr) minmax(3.5rem,auto);gap:.7rem;
@@ -246,7 +248,7 @@ def kpis_html(kpis: list) -> str:
         farbe = f' class="w {k["t"]}"' if k.get("t") else ' class="w"'
         teile.append(f'<div><div class="l">{esc(k["l"])}</div><div{farbe} title="{esc(k["w"])}">{esc(k["w"])}</div>'
                      f'<div class="h">{esc(k.get("h", ""))}</div></div>')
-    return f'<div class="ab ak-kpis">{"".join(teile)}</div>'
+    return f'<div class="ab ak-kpis" lang="de">{"".join(teile)}</div>'
 
 
 def box_html(titel: str, zeilen: list, gross: str = "", unter: str = "", fuss: str = "") -> str:
@@ -271,8 +273,16 @@ def tabelle_html(df: pd.DataFrame, fett: tuple = (), eingerueckt: tuple = (), sc
     if df is None or df.empty:
         return ""
     spalten = list(df.columns)
-    kopf = (f"<th>{esc(str(df.index.name or ''))}</th>" if index else "") + "".join(
-        f'<th class="sch">{esc(str(c))}</th>' if c in schaetzung else f"<th>{esc(str(c))}</th>" for c in spalten)
+
+    def textartig(wert) -> bool:
+        return not leer(wert) and not _ZAHL.match(str(wert))
+
+    text_spalten = {c for c in spalten if df[c].map(textartig).mean() >= 0.5}
+    def th(c) -> str:
+        kl = " ".join(x for x, ja in (("sch", c in schaetzung), ("txt", c in text_spalten)) if ja)
+        return f'<th class="{kl}">{esc(str(c))}</th>' if kl else f"<th>{esc(str(c))}</th>"
+
+    kopf = (f"<th>{esc(str(df.index.name or ''))}</th>" if index else "") + "".join(th(c) for c in spalten)
     zeilen = []
     for i, (name, reihe) in enumerate(df.iterrows()):
         klasse = " ".join(k for k, menge in (("fett", fett), ("ein", eingerueckt)) if name in menge)
@@ -287,6 +297,8 @@ def tabelle_html(df: pd.DataFrame, fett: tuple = (), eingerueckt: tuple = (), sc
             k = []
             if c in schaetzung:
                 k.append("sch")
+            if c in text_spalten:
+                k.append("txt")
             if toene is not None:
                 try:
                     tz = toene.iloc[i, j]

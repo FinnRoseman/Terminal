@@ -348,8 +348,9 @@ def kurs_diagramm(a: Aktie, schluessel: str, kompakt: bool = False) -> None:
         vol = k.volatilitaet(aus, None)
         kpis.append(dict(l="Volatilität", w=u.p(vol), h="Schwankung pro Jahr"))
         if len(j52):
-            kpis.append(dict(l="52 Wochen", w=f"{ui.kurs_text(float(j52.min()))} – {ui.kurs_text(float(j52.max()))}",
-                             h=f"Kurs liegt {u.vz(float(a.close.iloc[-1] / j52.max() - 1))} unter Hoch"))
+            abstand = float(a.close.iloc[-1] / j52.max() - 1)
+            kpis.append(dict(l="Abstand zum 52-Wochen-Hoch", w=u.vz(abstand), t=u.ton(abstand),
+                             h=f"Spanne {ui.kurs_text(float(j52.min()))} bis {ui.kurs_text(float(j52.max()))}"))
     html(u.kpis_html(kpis))
 
     df = pd.DataFrame({"Kurs": reihe, "Volume": a.kurse["Volume"], "Ø50": k.gleitender_schnitt(reihe, 50),
@@ -508,7 +509,7 @@ def naechster_bericht(a: Aktie) -> str:
         if e:
             kandidaten.append(e)
     kandidaten = sorted(x for x in kandidaten if x >= heute)
-    return kandidaten[0].strftime("%d.%m.%Y") if kandidaten else ""
+    return kandidaten[0].strftime("%d.%m.%y") if kandidaten else ""
 
 
 def schaetzungs_trend(a: Aktie) -> None:
@@ -1253,7 +1254,9 @@ def vergleich(a: Aktie) -> None:
     start = max(df[c_].first_valid_index() for c_ in df.columns)
     df = df.loc[start:]
     norm = df / df.iloc[0] * 100
-    namen = {a.ticker: a.name, a.index_ticker: INDEX_NAMEN.get(a.index_ticker, a.index_ticker)}
+    namen = {c_: (td.info(c_) or {}).get("shortName") or c_ for c_ in norm.columns
+             if c_ not in (a.ticker, a.index_ticker)}
+    namen.update({a.ticker: a.name, a.index_ticker: INDEX_NAMEN.get(a.index_ticker, a.index_ticker)})
     fig = go.Figure()
     reihenfolge = [c_ for c_ in norm.columns if c_ != a.ticker] + [a.ticker]
     farben = iter(VERGLEICH_FARBEN)
@@ -1316,8 +1319,8 @@ def dividende(a: Aktie) -> None:
     if fwd and dv["rendite"] and not 0.3 < fwd / dv["rendite"] < 3:
         fwd = None
     kpis = [dict(l="Rendite", w=u.p(dv["rendite"], 2), h="Zahlungen der letzten 12 Monate zum Kurs"),
-            dict(l="Dividende 12 Monate", w=f"{zahl(dv['ttm'], 2)} {a.w}",
-                 h=f"{dv['zahlungen_pro_jahr']} Zahlungen pro Jahr" if dv["zahlungen_pro_jahr"] else "")]
+            dict(l="Dividende 12 Monate", w=zahl(dv['ttm'], 2),
+                 h=f"{a.w}, {dv['zahlungen_pro_jahr']} Zahlungen pro Jahr" if dv["zahlungen_pro_jahr"] else a.w)]
     if fwd:
         kpis.append(dict(l="Erwartete Rendite", w=u.p(fwd, 2), h=f"angekündigt {zahl(vorw, 2)} {a.w} pro Jahr"))
     kpis += [dict(l="Wachstum pro Jahr", w=u.vz(dv["wachstum_5j"]) if dv["wachstum_5j"] is not None else "–",
@@ -1325,7 +1328,7 @@ def dividende(a: Aktie) -> None:
              dict(l="In Folge erhöht", w=f"{dv['erhoeht_in_folge']} Jahre", h=f"ohne Kürzung: {dv['ohne_kuerzung']} Jahre"),
              dict(l="Ausschüttungsquote", w=u.p(quote, 0), h=f"vom Free Cashflow: {u.p(quote_fcf, 0)}"),
              dict(l="Nächster Ex-Tag" if ex and ex >= date.today() else "Letzter Ex-Tag",
-                  w=ex.strftime("%d.%m.%Y") if ex else (u.datum(dv["letzte"][0]) if dv["letzte"] else "–"),
+                  w=ex.strftime("%d.%m.%y") if ex else (f"{dv['letzte'][0]:%d.%m.%y}" if dv["letzte"] else "–"),
                   h=f"zuletzt {zahl(dv['letzte'][1], 4 if dv['letzte'][1] < 1 else 2)} {a.w}" if dv["letzte"] else "")]
     html(u.kpis_html(kpis))
 
@@ -1342,7 +1345,7 @@ def dividende(a: Aktie) -> None:
         if len(d_):
             vorher = d_.shift(-1)
             tab = pd.DataFrame({"Betrag": [zahl(v, 4 if v < 1 else 2) for v in d_],
-                                "zur Vorzahlung": [u.vz(x / y - 1) if y else "–" for x, y in zip(d_, vorher.fillna(0))]},
+                                "Änderung": [u.vz(x / y - 1, 0) if y else "–" for x, y in zip(d_, vorher.fillna(0))]},
                                index=[f"{i:%d.%m.%Y}" for i in d_.index])
             tab.index.name = "Ex-Tag"
             html('<div class="ab ak-h3">Letzte Zahlungen</div>')
@@ -1364,7 +1367,7 @@ def dividenden_diagramm(a: Aktie, art: str) -> None:
             pattern=dict(shape=["/" if t_ else "" for t_ in teilweise], fgcolor="white", size=7, solidity=0.3, fillmode="overlay")),
             hovertemplate=f"%{{x}}: %{{y:,.4f}} {a.w}<extra></extra>"))
         stil(fig, 340, y_titel=f"{a.w} je Aktie")
-        unter = "Schraffiert: laufendes Jahr, noch nicht alle Zahlungen."
+        unter = "Schraffiert: laufendes Jahr, noch nicht alle Zahlungen." if any(teilweise) else ""
     elif art == "Wachstum":
         voll = jahre[[not t_ for t_ in teilweise]]
         g = voll.pct_change().dropna() * 100
@@ -1390,7 +1393,8 @@ def dividenden_diagramm(a: Aktie, art: str) -> None:
         unter = "Zahlungen der letzten 12 Monate zum Kurs, Monatsende."
     fig.update_layout(xaxis=dict(type="category") if art != "Rendite im Zeitverlauf" else {})
     diagramm(fig)
-    html(u.fuss_html(unter))
+    if unter:
+        html(u.fuss_html(unter))
 
 
 # ============================================================================
@@ -1416,8 +1420,8 @@ def prognose(a: Aktie) -> None:
         zeile = emp[emp["period"] == "0m"] if "period" in emp else emp.iloc[:1]
         aktuell = zeile.iloc[0].to_dict() if len(zeile) else {}
     n = sum(int(aktuell.get(x) or 0) for x in ("strongBuy", "buy", "hold", "sell", "strongSell"))
-    kp = [dict(l="Ø Kursziel", w=f"{zahl(z['mean'])} {a.w}" if z.get("mean") else "–",
-               h=f"Median {zahl(z['median'])}" if z.get("median") else ""),
+    kp = [dict(l="Ø Kursziel", w=zahl(z['mean']) if z.get("mean") else "–",
+               h=f"{a.w}, Median {zahl(z['median'])}" if z.get("median") else a.w),
           dict(l="Potenzial", w=u.vz(potenzial), t=u.ton(potenzial), h="zum aktuellen Kurs"),
           dict(l="Empfehlung", w=EMPFEHLUNG_TEXT.get(i.get("recommendationKey", ""), "") or "–",
                h=f"Durchschnitt {zahl(zahl_oder_none(i.get('recommendationMean')), 1)} (1 = stark kaufen)"
@@ -1721,13 +1725,10 @@ def aktienanzahl(a: Aktie) -> None:
         return
     html('<div class="ab ak-h3">Aktien im Umlauf</div>')
     faktor, einheit = u.skala(s.values)
-    fig = go.Figure(go.Bar(x=[f"{i:%m/%Y}" for i in s.index], y=s.values / faktor,
-                           marker=dict(color=u.REIHEN["umsatz"]),
-                           hovertemplate=f"%{{x}}: %{{y:,.2f}} {einheit} Aktien<extra></extra>"))
+    fig = go.Figure(go.Scatter(x=s.index, y=s.values / faktor, mode="lines+markers",
+                               line=dict(color=u.REIHEN["umsatz"], width=2), marker=dict(size=8),
+                               hovertemplate=f"%{{x|%m/%Y}}: %{{y:,.3f}} {einheit} Aktien<extra></extra>"))
     stil(fig, 240, y_titel=f"{einheit} Stück")
-    lo, hi = float(s.min() / faktor), float(s.max() / faktor)
-    fig.update_yaxes(range=[lo - (hi - lo) * 1.5 - hi * 0.002, hi + (hi - lo) * 0.5 + hi * 0.002])
-    fig.update_layout(xaxis=dict(type="category"))
     diagramm(fig)
     g = k.reihe_cagr(s)
     if g is not None:
@@ -1753,9 +1754,9 @@ def trading(a: Aktie) -> None:
           dict(l="Tagestief", w=ui.kurs_text(a.preis("dayLow") or float(letzte["Low"])), h=a.w),
           dict(l="Volumen", w=u.betrag(zahl_oder_none(a.info.get("regularMarketVolume")) or float(letzte["Volume"]), 1),
                h=f"Ø 3 Monate {u.betrag(vol3m, 1)}"),
-          dict(l="Ø Handelsumsatz", w=f"{u.betrag(umsatz3m, 1)} {a.w}", h="pro Tag, letzte 3 Monate"),
-          dict(l="52-Wochen-Spanne", w=f"{ui.kurs_text(float(j52.min()))} – {ui.kurs_text(float(j52.max()))}",
-               h=f"{u.vz(float(a.close.iloc[-1] / j52.max() - 1))} zum Hoch")]
+          dict(l="Ø Handelsumsatz", w=u.betrag(umsatz3m, 1), h=f"{a.w} pro Tag, letzte 3 Monate"),
+          dict(l="Abstand zum 52-Wochen-Hoch", w=u.vz(float(a.close.iloc[-1] / j52.max() - 1)),
+               h=f"Spanne {ui.kurs_text(float(j52.min()))} bis {ui.kurs_text(float(j52.max()))}")]
     html(u.kpis_html(kp))
     c1, c2 = st.columns([2, 1], gap="large")
     with c1:
@@ -1894,7 +1895,7 @@ def risiko(a: Aktie) -> None:
                               label_visibility="collapsed") or "10J"
     aus = k.ausschnitt(s, zr)
     dd = k.drawdown(aus) * 100
-    dd = k.verdichten(dd.to_frame("dd"), 1200)["dd"]
+    dd = k.verdichten(dd.to_frame("dd"), 3000)["dd"]
     fig = go.Figure(go.Scatter(x=dd.index, y=dd.values, mode="lines", fill="tozeroy", line=dict(color=u.MINUS, width=1.2),
                                fillcolor="rgba(180,35,24,0.12)", hovertemplate="%{x|%d.%m.%Y}: %{y:,.1f} %<extra></extra>"))
     stil(fig, 300, prozent=True)
