@@ -279,6 +279,41 @@ def _wert(df, schluessel: str, spalte: int = 0) -> Optional[float]:
     return None
 
 
+def analysten_wachstum(rev, umsatz_ist_mio: Optional[float]) -> list:
+    """Umsatzwachstum laut Konsens für das laufende und nächste Geschäftsjahr.
+
+    Yahoos Spalte „growth“ bezieht sich auf „yearAgoRevenue“, das bei manchen Werten (z. B. nach Umstellungen oder
+    bei japanischen Handelshäusern) nicht zum berichteten Umsatz passt; dann entstehen Werte wie +250 %. Deshalb gilt
+    nur ein plausibles Wachstum; sonst wird es aus der Schätzung und dem zuletzt berichteten Jahresumsatz berechnet.
+    """
+    def zahl_(zeile, spalte):
+        try:
+            v = float(rev.loc[zeile, spalte])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return None if math.isnan(v) else v
+
+    def plausibel(g):
+        return g is not None and -0.5 < g < 0.6
+
+    out = []
+    basis = umsatz_ist_mio * MIO if umsatz_ist_mio else None
+    for zeile in ("0y", "+1y"):
+        if zeile not in rev.index:
+            break
+        g = zahl_(zeile, "growth")
+        avg = zahl_(zeile, "avg")
+        if basis and avg:
+            eigen = avg / basis - 1
+            if plausibel(eigen) and (not plausibel(g) or abs(eigen - g) > 0.25):
+                g = eigen
+        if not plausibel(g):
+            break
+        out.append(g)
+        basis = avg or (basis * (1 + g) if basis else None)
+    return out
+
+
 def _jahr(spalte) -> str:
     try:
         return str(pd.Timestamp(spalte).year)
@@ -549,12 +584,8 @@ def lade_firma(ticker: str, ltm: bool = True, yf_modul=None) -> Firmendaten:
         f.forward_eps = f.forward_eps / 100.0
     f.trailing_pe = info.get("trailingPE")
     rev = _sicher(lambda: tk.revenue_estimate)
-    if _gueltig(rev) and "growth" in rev.columns:
-        for zeile in ("0y", "+1y"):
-            if zeile in rev.index:
-                g = _sicher(lambda: float(rev.loc[zeile, "growth"]))
-                if g is not None and not math.isnan(g):
-                    f.analyst_wachstum.append(g)
+    if _gueltig(rev):
+        f.analyst_wachstum = analysten_wachstum(rev, f.hist_umsatz[-1] if f.hist_umsatz else None)
     ge = _sicher(lambda: tk.growth_estimates)
     if _gueltig(ge) and "+5y" in ge.index:
         for spalte in ("stockTrend", "stock"):

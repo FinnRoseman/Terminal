@@ -125,12 +125,25 @@ class Aktie:
         return ad.termine(self.ticker)
 
     @cached_property
+    def aktien_jetzt(self) -> Optional[float]:
+        return zahl_oder_none(self.info.get("sharesOutstanding")) or (self.f.aktien * 1e6 if self.f.aktien else None)
+
+    @cached_property
+    def splits(self) -> Optional[pd.Series]:
+        return self.kurse["Stock Splits"] if ok(self.kurse) else None
+
+    @cached_property
     def t(self) -> pd.DataFrame:
-        return k.tabelle(self.ab)
+        """Kennzahlen je Geschäftsjahr; Gewinn je Aktie und Aktienanzahl nach Splits angepasst."""
+        return k.split_bereinigen(k.tabelle(self.ab), self.splits, self.aktien_jetzt)
 
     @cached_property
     def tq(self) -> pd.DataFrame:
-        return k.tabelle(self.ab, quartal=True)
+        return k.split_bereinigen(k.tabelle(self.ab, quartal=True), self.splits, self.aktien_jetzt)
+
+    @cached_property
+    def mh(self) -> pd.DataFrame:
+        return multiples_historie(self)
 
     @cached_property
     def close(self) -> pd.Series:
@@ -236,8 +249,12 @@ def schaetzungen(a: Aktie) -> dict:
     if not an or t.empty:
         return {}
     letztes = pd.Timestamp(t.index[-1])
-    aktien = k.letzte(a.ab.get("guv_j"), "aktien_verwaessert") or (a.f.aktien * 1e6 if a.f.aktien else None)
     umsatz_ist = t["umsatz"].dropna()
+    gewinn_ist = t["gewinn"].dropna()
+    gewinn_vorher, eps_vorher = (float(gewinn_ist.iloc[-1]) if len(gewinn_ist) else None), None
+    eps_df = an.get("eps")
+    if ok(eps_df) and "0y" in eps_df.index and "yearAgoEps" in eps_df:
+        eps_vorher = zahl_oder_none(eps_df.loc["0y"].get("yearAgoEps"))
     out = {}
     for i, key in enumerate(("0y", "+1y"), start=1):
         e = {}
@@ -253,8 +270,12 @@ def schaetzungen(a: Aktie) -> dict:
         # Plausibilität: Schätzungen in anderer Währung oder Einheit verwerfen
         if e.get("umsatz_avg") and len(umsatz_ist) and not 0.4 < e["umsatz_avg"] / float(umsatz_ist.iloc[-1]) < 2.5:
             e = {k_: v for k_, v in e.items() if not k_.startswith("umsatz")}
-        if e.get("eps_avg") is not None and aktien:
-            e["gewinn"] = e["eps_avg"] * aktien
+        # Gewinn: berichteter Gewinn mal Veränderung des erwarteten Gewinns je Aktie (so stören Splits nicht)
+        if e.get("eps_avg") and eps_vorher and eps_vorher > 0 and gewinn_vorher and gewinn_vorher > 0:
+            faktor = e["eps_avg"] / eps_vorher
+            if 0.2 < faktor < 5:
+                e["gewinn"] = gewinn_vorher * faktor
+                gewinn_vorher, eps_vorher = e["gewinn"], e["eps_avg"]
         if e:
             out[f"{letztes.year + i}e"] = e
     return out
@@ -282,8 +303,8 @@ def balken_ueg(a: Aktie, quartal: bool = False, mit_schaetzung: bool = True, hoe
         ist_sch = [lab.endswith("e") for lab in labels]
         fig.add_trace(go.Bar(
             x=labels, y=werte, name=name,
-            marker=dict(color=u.REIHEN[key], opacity=[0.5 if s else 1 for s in ist_sch],
-                        pattern=dict(shape=["/" if s else "" for s in ist_sch], fgcolor="white", size=7, solidity=0.35)),
+            marker=dict(color=u.REIHEN[key], opacity=[0.6 if s else 1 for s in ist_sch],
+                        pattern=dict(shape=["/" if s else "" for s in ist_sch], fgcolor="white", size=7, solidity=0.3, fillmode="overlay")),
             hovertemplate=f"<b>{name}</b> %{{x}}<br>%{{y:,.2f}} {einheit} {a.fin_w}<extra></extra>"))
     stil(fig, hoehe, legende=True, y_titel=f"{einheit} {a.fin_w}".strip())
     fig.update_layout(barmode="group", xaxis=dict(type="category"))
@@ -413,16 +434,11 @@ def tabelle_formatiert(t: pd.DataFrame, zeilen: list, labels: list, w: str) -> t
 def ueberblick(a: Aktie, zur_bewertung: Callable) -> None:
     t, bh, dv = a.t, a.bh, a.div
     kpis = []
-    kgv_now, kgv_med, jahre_hist = None, None, 0
-    if ok(bh) and "Trailing P/E" in bh:
-        hist = bh["Trailing P/E"].drop("Aktuell", errors="ignore")
-        kgv_now = zahl_oder_none(bh["Trailing P/E"].get("Aktuell")) or zahl_oder_none(a.info.get("trailingPE"))
-        kgv_med, _ = k.median_perzentil(hist, kgv_now)
-        h = hist.dropna()
-        jahre_hist = max(1, round(k.jahre_zwischen(h.index[0], h.index[-1]))) if len(h) > 1 else 0
+    kgv_now, kgv_med, _, jahre_hist = multiple_lage(a, "KGV")
     if kgv_now and kgv_med:
         rel = kgv_now / kgv_med - 1
-        kpis.append(dict(l=f"KGV gegen Median ({jahre_hist} Jahre)", w=u.vz(rel, 0), t=u.ton(-rel),
+        zeit = f"{jahre_hist} Jahre" if jahre_hist > 1 else "1 Jahr"
+        kpis.append(dict(l=f"KGV gegen Median ({zeit})", w=u.vz(rel, 0), t=u.ton(-rel),
                          h=f"jetzt {zahl(kgv_now, 1)}, Median {zahl(kgv_med, 1)}"))
     elif a.f.kgv:
         kpis.append(dict(l="KGV", w=zahl(a.f.kgv, 1), h="Kurs zu Gewinn je Aktie"))
@@ -467,7 +483,7 @@ def ueberblick(a: Aktie, zur_bewertung: Callable) -> None:
         diagramm(fig) if fig is not None else html(u.leer_html("Yahoo hat keine Abschlüsse geliefert."))
         sicher("Schätzungen", schaetzungs_trend, a)
         html(u.h_html("Nachrichten"))
-        nachrichten = td.news(a.ticker)[:8]
+        nachrichten = [dict(n, ticker="") for n in td.news(a.ticker)[:8]]
         html(ui.news_html(nachrichten) if nachrichten else u.leer_html("Gerade keine Nachrichten von Yahoo."))
     with rechts:
         sicher("Fairer Wert", seitenleiste_fairer_wert, a, zur_bewertung)
@@ -503,7 +519,8 @@ def schaetzungs_trend(a: Aktie) -> None:
                   "Erwarteter Gewinn je Aktie laut Analystenkonsens, heute und vor 7 bis 90 Tagen."))
     spalten = {"current": "Aktuell", "7daysAgo": "vor 7 Tagen", "30daysAgo": "vor 30 Tagen",
                "60daysAgo": "vor 60 Tagen", "90daysAgo": "vor 90 Tagen"}
-    df = tr[[c for c in spalten if c in tr.columns]].copy()
+    df = tr[[c for c in spalten if c in tr.columns]].apply(pd.to_numeric, errors="coerce")
+    df = df.where(df != 0)  # Yahoo meldet fehlende Stände als 0
     aend = None
     if "current" in df and "90daysAgo" in df:
         aend = df["current"] / df["90daysAgo"].where(df["90daysAgo"].abs() > 0) - 1
@@ -592,9 +609,9 @@ def seitenleiste_durchschnitt(a: Aktie) -> None:
             continue
         if t[sp].notna().any():
             zeilen.append((lab, u.p(t[sp].mean())))
-    if ok(a.bh) and "Trailing P/E" in a.bh:
-        med, _ = k.median_perzentil(a.bh["Trailing P/E"].drop("Aktuell", errors="ignore"), 1.0)
-        zeilen.append(("KGV, Median seit " + str(a.bh.index[0].year), zahl(med, 1) if med else ""))
+    _, med, _, jahre = multiple_lage(a, "KGV")
+    if med:
+        zeilen.append((f"KGV, Median der letzten {jahre} Jahre" if jahre > 1 else "KGV, Median", zahl(med, 1)))
     html(u.box_html(f"Durchschnitt der letzten {n} Jahre", zeilen,
                     fuss="Yahoo liefert Abschlüsse für bis zu vier Geschäftsjahre."))
 
@@ -921,7 +938,7 @@ def punkte(a: Aktie) -> tuple:
         z, zone = k.altman_z(a.ab, a.boersenwert / a.fx if a.boersenwert else None)
         if zone == "gefährdet":
             minus.append(f"Altman Z-Score von {zahl(z, 2)}: erhöhtes Ausfallrisiko")
-    fs, _ = k.piotroski(a.ab)
+    fs, _ = k.piotroski(a.ab, a.t)
     if fs is not None:
         if fs >= 7:
             plus.append(f"Piotroski F-Score von {fs} aus 9: solide Entwicklung")
@@ -937,9 +954,8 @@ def punkte(a: Aktie) -> tuple:
     dv = a.div
     if dv["erhoeht_in_folge"] >= 5:
         plus.append(f"Dividende {dv['erhoeht_in_folge']} Jahre in Folge erhöht")
-    if ok(a.bh) and "Trailing P/E" in a.bh:
-        jetzt = zahl_oder_none(a.bh["Trailing P/E"].get("Aktuell"))
-        med, perz = k.median_perzentil(a.bh["Trailing P/E"].drop("Aktuell", errors="ignore"), jetzt)
+    jetzt, med, perz, jahre = multiple_lage(a, "KGV")
+    if jahre >= 2:
         if perz is not None and perz <= 25:
             plus.append(f"KGV von {zahl(jetzt, 1)} liegt unter dem eigenen Median von {zahl(med, 1)}")
         elif perz is not None and perz >= 80:
@@ -973,58 +989,97 @@ MULTIPLES = [("KGV", "Trailing P/E"), ("KGV erwartet", "Forward P/E"), ("PEG", "
              ("EV/EBITDA", "Enterprise Value/EBITDA")]
 
 
-def multiples_historie(a: Aktie) -> pd.DataFrame:
-    """Quartalsweise Multiples (Spalten deutsch) plus selbst berechnete P/FCF, EV/EBIT, Dividenden- und FCF-Rendite."""
-    bh = a.bh
-    if not ok(bh):
-        return pd.DataFrame()
-    hist = bh.drop("Aktuell", errors="ignore").copy()
-    hist.index = pd.to_datetime(hist.index)
-    out = pd.DataFrame(index=hist.index)
-    for name, sp in MULTIPLES:
-        if sp in hist:
-            out[name] = hist[sp]
-    aktuell = {name: zahl_oder_none(bh.loc["Aktuell", sp]) if "Aktuell" in bh.index and sp in bh else None
-               for name, sp in MULTIPLES}
-    # Börsenwert und EV von Yahoo auf die Handelswährung bringen (bei Pence-Kursen oft um Faktor 100 versetzt)
-    mk_akt = zahl_oder_none(bh.loc["Aktuell", "Market Cap"]) if "Aktuell" in bh.index and "Market Cap" in bh else None
-    korrektur = 1.0
-    if mk_akt and a.boersenwert:
-        r = a.boersenwert / mk_akt
-        korrektur = 100.0 if 50 < r < 200 else (0.01 if 0.005 < r < 0.02 else 1.0)
-    t = a.t
-    if not t.empty and "Market Cap" in hist:
-        mk = hist["Market Cap"] * korrektur
-        ev = hist["Enterprise Value"] * korrektur if "Enterprise Value" in hist else None
-        fcf = t["fcf"].dropna() * a.fx
-        ebit = t["ebit"].dropna() * a.fx
-        if len(fcf):
-            f_asof = fcf.reindex(mk.index, method="ffill")
-            out["KCV (Kurs/FCF)"] = (mk / f_asof).where(f_asof > 0)
-            out["FCF-Rendite"] = f_asof / mk
-        if ev is not None and len(ebit) and not a.finanz:
-            e_asof = ebit.reindex(ev.index, method="ffill")
-            out["EV/EBIT"] = (ev / e_asof).where(e_asof > 0)
-        jetzt_mk = a.boersenwert
-        if jetzt_mk and len(fcf):
-            aktuell["KCV (Kurs/FCF)"] = jetzt_mk / fcf.iloc[-1] if fcf.iloc[-1] > 0 else None
-            aktuell["FCF-Rendite"] = fcf.iloc[-1] / jetzt_mk
-        ev_jetzt = (a.f.ev * 1e6 * a.fx) if getattr(a.f, "ev", None) else None
-        if ev_jetzt and len(ebit) and not a.finanz:
-            aktuell["EV/EBIT"] = ev_jetzt / ebit.iloc[-1] if ebit.iloc[-1] > 0 else None
-    # Dividendenrendite (Zahlungen der letzten 12 Monate zum Kurs am Quartalsende)
-    if ok(a.kurse) and (a.kurse["Dividends"] > 0).any():
-        dv = a.kurse["Dividends"].rolling("365D").sum()
-        rendite = (dv / a.close).reindex(out.index, method="ffill")
-        out["Dividendenrendite"] = rendite
-        aktuell["Dividendenrendite"] = a.div["rendite"]
-    out = out.dropna(how="all", axis=1)
-    out.loc[pd.Timestamp("2100-01-01")] = [aktuell.get(c) for c in out.columns]  # Platzhalter für „Aktuell“
+INFO_MULTIPLES = {"KGV": "trailingPE", "KGV erwartet": "forwardPE", "PEG": "trailingPegRatio",
+                  "KUV": "priceToSalesTrailing12Months", "KBV": "priceToBook", "EV/Umsatz": "enterpriseToRevenue",
+                  "EV/EBITDA": "enterpriseToEbitda"}
+ZUKAUF = ("EV/EBIT", "KCV (Kurs/FCF)", "FCF-Rendite")  # gibt es bei Yahoo nicht, immer selbst berechnet
+
+
+def ttm_werte(a: Aktie) -> dict:
+    """Letzte zwölf Monate (vier Quartale), sonst letztes Geschäftsjahr; Bilanzwerte vom letzten Stichtag."""
+    out = {}
+    for sp in ("gewinn", "umsatz", "ebitda", "ebit", "fcf"):
+        q = a.tq[sp].dropna() if sp in a.tq else pd.Series(dtype=float)
+        if len(q) >= 4 and (q.index[-1] - q.index[-4]).days < 300:
+            out[sp] = float(q.iloc[-4:].sum())
+        elif sp in a.t and a.t[sp].notna().any():
+            out[sp] = float(a.t[sp].dropna().iloc[-1])
+    for sp in ("eigenkapital", "nettoschulden"):
+        for t in (a.tq, a.t):
+            if sp in t and t[sp].notna().any():
+                out[sp] = float(t[sp].dropna().iloc[-1])
+                break
     return out
 
 
+def multiples_historie(a: Aktie) -> pd.DataFrame:
+    """Multiples im Zeitverlauf; die letzte Zeile (Index 2100-01-01) enthält die heutigen Werte.
+
+    Reicht Yahoos Bewertungshistorie (Quartalsenden) mindestens drei Jahre zurück, wird sie genommen, sonst die
+    eigene Rechnung aus Monatskursen und Jahresabschlüssen. KCV, EV/EBIT, FCF- und Dividendenrendite immer selbst."""
+    yahoo = pd.DataFrame()
+    if ok(a.bh):
+        hist = a.bh.drop("Aktuell", errors="ignore")
+        hist.index = pd.to_datetime(hist.index)
+        yahoo = pd.DataFrame({name: pd.to_numeric(hist[sp], errors="coerce") for name, sp in MULTIPLES if sp in hist},
+                             index=hist.index).dropna(how="all", axis=1)
+    eigen = k.multiples_eigen(a.close, a.t, a.fx)
+    jahre_yahoo = k.jahre_zwischen(yahoo.index[0], yahoo.index[-1]) if len(yahoo) > 1 else 0
+    if jahre_yahoo >= 3 or eigen.empty:
+        basis = yahoo
+        zusatz = eigen[[c for c in ZUKAUF if c in eigen]] if not eigen.empty else pd.DataFrame()
+    else:
+        basis = eigen
+        zusatz = yahoo[[c for c in yahoo.columns if c not in eigen.columns]] if not yahoo.empty else pd.DataFrame()
+    out = basis.join(zusatz, how="outer") if not zusatz.empty else basis.copy()
+    if ok(a.kurse) and (a.kurse["Dividends"] > 0).any() and len(out):
+        dv = a.kurse["Dividends"].rolling("365D").sum()
+        out["Dividendenrendite"] = (dv / a.close).reindex(out.index, method="ffill")
+    if out.empty:
+        return out
+    # Heutige Werte: Yahoo (aktuell), sonst Stammdaten, sonst eigene Rechnung aus den letzten zwölf Monaten
+    ttm, mk, fx = ttm_werte(a), a.boersenwert, a.fx
+    ev = mk + ttm.get("nettoschulden", 0) * fx if mk else None
+
+    def teil(zaehler, nenner_sp):
+        n = ttm.get(nenner_sp)
+        return zaehler / (n * fx) if zaehler and n and n > 0 else None
+
+    eigen_jetzt = {"KGV": teil(mk, "gewinn"), "KUV": teil(mk, "umsatz"), "KBV": teil(mk, "eigenkapital"),
+                   "EV/Umsatz": teil(ev, "umsatz"), "EV/EBITDA": teil(ev, "ebitda"),
+                   "EV/EBIT": None if a.finanz else teil(ev, "ebit"), "KCV (Kurs/FCF)": teil(mk, "fcf"),
+                   "FCF-Rendite": ttm["fcf"] * fx / mk if mk and ttm.get("fcf") is not None else None,
+                   "Dividendenrendite": a.div["rendite"]}
+    aktuell = {}
+    for c in out.columns:
+        sp = dict(MULTIPLES).get(c)
+        v = None
+        if sp and ok(a.bh) and "Aktuell" in a.bh.index and sp in a.bh:
+            v = zahl_oder_none(a.bh.loc["Aktuell", sp])
+        if v is None and c in INFO_MULTIPLES:
+            v = zahl_oder_none(a.info.get(INFO_MULTIPLES[c]))
+        if v is None:
+            v = eigen_jetzt.get(c)
+        aktuell[c] = v
+    out.loc[pd.Timestamp("2100-01-01")] = [aktuell.get(c) for c in out.columns]
+    return out
+
+
+def multiple_lage(a: Aktie, name: str) -> tuple:
+    """(heute, Median, Perzentil, Jahre der Historie) für ein Multiple, sonst Nones."""
+    mh = a.mh
+    if mh.empty or name not in mh:
+        return None, None, None, 0
+    h = pd.to_numeric(mh[name].iloc[:-1], errors="coerce").dropna()
+    h = h[(h > 0) & (h < 1000)]
+    jetzt = zahl_oder_none(mh[name].iloc[-1])
+    med, perz = k.median_perzentil(h, jetzt)
+    jahre = round(k.jahre_zwischen(h.index[0], h.index[-1])) if len(h) > 1 else 0
+    return jetzt, med, perz, jahre
+
+
 def bewertung_multiples(a: Aktie) -> None:
-    hist = multiples_historie(a)
+    hist = a.mh
     if hist.empty:
         html(u.leer_html("Yahoo liefert für diesen Wert gerade keine Bewertungshistorie."))
         return
@@ -1078,8 +1133,10 @@ def bewertung_multiples(a: Aktie) -> None:
         stil(fig, 320, prozent=prozent)
         fig.update_layout(margin=dict(l=8, r=80, t=18, b=36))
         diagramm(fig)
-    html(u.fuss_html("KCV, EV/EBIT, FCF- und Dividendenrendite selbst berechnet: Börsenwert bzw. Unternehmenswert am "
-                     "Quartalsende zum Wert des zuletzt berichteten Geschäftsjahres."))
+    yahoo_lang = ok(a.bh) and len(a.bh) > 13
+    html(u.fuss_html(("Historie laut Yahoo (Quartalsenden); KCV, EV/EBIT, FCF- und Dividendenrendite selbst berechnet "
+                      if yahoo_lang else "Historie selbst berechnet: Monatsschlusskurs mal Aktienanzahl ")
+                     + "zum zuletzt berichteten Geschäftsjahr. Heutige Werte auf Basis der letzten zwölf Monate."))
 
 
 # ============================================================================
@@ -1301,8 +1358,8 @@ def dividenden_diagramm(a: Aktie, art: str) -> None:
     labels = [str(j) for j in jahre.index]
     if art == "Betrag je Jahr":
         fig = go.Figure(go.Bar(x=labels, y=jahre.values, marker=dict(
-            color=u.REIHEN["ebit"], opacity=[0.5 if t_ else 1 for t_ in teilweise],
-            pattern=dict(shape=["/" if t_ else "" for t_ in teilweise], fgcolor="white", size=7, solidity=0.35)),
+            color=u.REIHEN["ebit"], opacity=[0.6 if t_ else 1 for t_ in teilweise],
+            pattern=dict(shape=["/" if t_ else "" for t_ in teilweise], fgcolor="white", size=7, solidity=0.3, fillmode="overlay")),
             hovertemplate=f"%{{x}}: %{{y:,.4f}} {a.w}<extra></extra>"))
         stil(fig, 340, y_titel=f"{a.w} je Aktie")
         unter = "Schraffiert: laufendes Jahr, noch nicht alle Zahlungen."
@@ -1397,7 +1454,8 @@ def schaetzungs_tabellen(a: Aktie) -> None:
             if sp in df:
                 out[name] = [fmt(v) for v in df[sp]]
         if "growth" in df:
-            out["Wachstum"] = [u.vz(zahl_oder_none(v)) for v in df["growth"]]
+            out["Wachstum"] = [u.vz(v) if v is not None and -0.6 < v < 1.5 else "–"
+                               for v in (zahl_oder_none(x) for x in df["growth"])]
         if "numberOfAnalysts" in df:
             out["Analysten"] = [zahl(zahl_oder_none(v), 0) for v in df["numberOfAnalysts"]]
         html(u.h_html(f"{titel}: Konsensschätzung", f"In {a.fin_w}." if key == "umsatz" else ""))
@@ -1432,8 +1490,8 @@ def berichtet_erwartet(a: Aktie) -> None:
             x=x, y=[v / faktor for v in y],
             error_y=dict(type="data", symmetric=False, array=[(v or 0) / faktor for v in hi],
                          arrayminus=[(v or 0) / faktor for v in lo], color=u.GRAU, thickness=1.2, width=5),
-            marker=dict(color=farbe, opacity=[0.5 if s else 1 for s in schaetz],
-                        pattern=dict(shape=["/" if s else "" for s in schaetz], fgcolor="white", size=7, solidity=0.35)),
+            marker=dict(color=farbe, opacity=[0.6 if s else 1 for s in schaetz],
+                        pattern=dict(shape=["/" if s else "" for s in schaetz], fgcolor="white", size=7, solidity=0.3, fillmode="overlay")),
             hovertemplate=f"%{{x}}: %{{y:,.2f}} {einheit} {a.fin_w}<extra></extra>"))
         stil(fig, 300, y_titel=f"{einheit} {a.fin_w}".strip())
         fig.update_layout(xaxis=dict(type="category"))
@@ -1796,7 +1854,7 @@ def kredit(a: Aktie) -> None:
             html(u.kpis_html([dict(l="Z-Score", w=zahl(z_wert, 2), t={"sicher": "plus", "gefährdet": "minus"}.get(zone, ""),
                                    h=f"Zone: {zone} (über 2,99 sicher, unter 1,81 gefährdet)")]))
     with c2:
-        fs, kriterien = k.piotroski(a.ab)
+        fs, kriterien = k.piotroski(a.ab, a.t)
         html('<div class="ab ak-h3">Piotroski F-Score</div>')
         if fs is None:
             html(u.leer_html("Für den F-Score fehlen Angaben aus den letzten zwei Geschäftsjahren."))

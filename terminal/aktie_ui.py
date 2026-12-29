@@ -40,17 +40,24 @@ letter-spacing:-.01em}
 @media (max-width:640px){.ak-kopf .preis{text-align:left}}
 .plus{color:#1E7A4C}.minus{color:#B42318}.null{color:#5D6878}
 
-/* Bereichsleiste: Radio-Gruppe als Reiter mit Unterstrich */
-.st-key-ak_nav{border-bottom:1px solid #D5DBE3;margin-bottom:1.3rem}
-.st-key-ak_nav [data-testid="stRadio"]>label{display:none}
-.st-key-ak_nav [role="radiogroup"]{flex-wrap:nowrap !important;overflow-x:auto;gap:0 !important;scrollbar-width:thin}
-.st-key-ak_nav [role="radiogroup"]>label{margin:0 !important;padding:.55rem .85rem .6rem !important;white-space:nowrap;
-border-bottom:2px solid transparent;cursor:pointer}
-.st-key-ak_nav [role="radiogroup"]>label>div:first-child{display:none}
-.st-key-ak_nav [role="radiogroup"]>label p{font-size:.93rem;font-weight:550;color:#5D6878}
-.st-key-ak_nav [role="radiogroup"]>label:hover p{color:#14284B}
+/* Bereichsleiste: Radio-Gruppe als Reiter mit Unterstrich (react-aria-Aufbau von Streamlit und älterer Aufbau) */
+.st-key-ak_nav{border-bottom:1px solid #D5DBE3;margin-bottom:1.3rem;gap:0}
+.st-key-ak_nav [data-testid="stRadio"]>label,.st-key-ak_nav [data-testid="stWidgetLabel"]{display:none}
+.st-key-ak_nav [role="radiogroup"]{display:flex;flex-wrap:nowrap !important;overflow-x:auto;gap:0 !important;
+scrollbar-width:thin;padding-bottom:1px}
+.st-key-ak_nav [role="radiogroup"]>div{flex:0 0 auto;margin:0 !important}
+.st-key-ak_nav [data-testid="stRadioOption"],.st-key-ak_nav [role="radiogroup"]>label{margin:0 !important;
+padding:.55rem .8rem .6rem !important;white-space:nowrap;border-bottom:2px solid transparent;cursor:pointer;gap:0}
+.st-key-ak_nav [data-testid="stRadioOption"]>div>div:not([data-testid]),
+.st-key-ak_nav [role="radiogroup"]>label>div:first-child:not(:has([data-testid])){display:none}
+.st-key-ak_nav [data-testid="stRadioOption"] p,.st-key-ak_nav [role="radiogroup"]>label p{font-size:.92rem;font-weight:550;
+color:#5D6878;white-space:nowrap;margin:0}
+.st-key-ak_nav [data-testid="stRadioOption"]:hover p{color:#14284B}
+.st-key-ak_nav [data-testid="stRadioOption"][data-selected="true"],
 .st-key-ak_nav [role="radiogroup"]>label:has(input:checked){border-bottom-color:#14284B}
+.st-key-ak_nav [data-testid="stRadioOption"][data-selected="true"] p,
 .st-key-ak_nav [role="radiogroup"]>label:has(input:checked) p{color:#14284B;font-weight:700}
+.st-key-ak_nav [data-testid="stRadioOption"][data-focus-visible="true"]{outline:2px solid #3B5B8F;outline-offset:-2px}
 
 /* Überschriften der Abschnitte */
 .ak-h{font-family:var(--ak-serif);font-weight:600;font-size:1.45rem;color:#14284B;line-height:1.2;margin:1.4rem 0 .15rem}
@@ -64,7 +71,7 @@ border-bottom:1px solid #D5DBE3;margin:.2rem 0 1.2rem}
 .ak-kpis>div{padding:.85rem 1rem .8rem 0;min-width:0}
 .ak-kpis>div+div{padding-left:1rem;border-left:1px solid #EDF0F4}
 .ak-kpis .l{font-size:.78rem;color:#5D6878;line-height:1.25}
-.ak-kpis .w{font-size:1.55rem;font-weight:700;color:#14284B;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums;
+.ak-kpis .w{font-size:1.4rem;font-weight:700;color:#14284B;line-height:1.2;margin-top:.2rem;font-variant-numeric:tabular-nums;
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ak-kpis .h{font-size:.76rem;color:#5D6878;margin-top:.1rem;line-height:1.3}
 
@@ -73,11 +80,11 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ak-box .bt{font-family:var(--ak-serif);font-weight:600;font-size:1.12rem;color:#14284B;margin-bottom:.35rem}
 .ak-box .gross{font-size:1.9rem;font-weight:700;color:#14284B;font-variant-numeric:tabular-nums;line-height:1.15}
 .ak-box .unter{font-size:.82rem;color:#5D6878;margin-bottom:.4rem}
-.ak-kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;padding:.42rem 0;border-top:1px solid #EDF0F4;
+.ak-kv{display:grid;grid-template-columns:minmax(6.5rem,max-content) minmax(0,1fr);gap:.8rem;padding:.42rem 0;border-top:1px solid #EDF0F4;
 font-size:.88rem;align-items:baseline}
 .ak-kv:first-of-type{border-top:0}
 .ak-kv>span:first-child{color:#5D6878}
-.ak-kv>span:last-child{text-align:right;font-weight:600;color:#1E2633;font-variant-numeric:tabular-nums}
+.ak-kv>span:last-child{text-align:right;font-weight:600;color:#1E2633;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ak-box .fuss{font-size:.74rem;color:#8792A2;margin-top:.35rem}
 
 /* Tabellen */

@@ -123,6 +123,9 @@ def tabelle(ab: dict, quartal: bool = False) -> pd.DataFrame:
     if df.empty:
         return df
     df = df.sort_index()
+    df = df[df.notna().sum(axis=1) >= 3]  # Stichtage, zu denen Yahoo praktisch nichts liefert, weglassen
+    if df.empty:
+        return df
     if df["fcf"].isna().all() and not df["cfo"].isna().all():
         df["fcf"] = df["cfo"] + df["capex"].fillna(0)
     t = (df["steuern"] / df["vorsteuer"]).clip(0, 0.5).fillna(0.25)
@@ -147,6 +150,63 @@ def tabelle(ab: dict, quartal: bool = False) -> pd.DataFrame:
     return df.replace([np.inf, -np.inf], np.nan)
 
 
+def split_bereinigen(t: pd.DataFrame, splits: Optional[pd.Series], aktien_jetzt: Optional[float]) -> pd.DataFrame:
+    """Gewinn je Aktie und Aktienanzahl älterer Abschlüsse auf den heutigen Stand nach Aktiensplits bringen.
+
+    Yahoo liefert Abschlüsse oft so, wie sie berichtet wurden, Kurse und Dividenden aber nach Splits angepasst.
+    Angepasst wird nur, wenn die Aktienanzahl des Abschlusses mal dem Splitfaktor zur heutigen Anzahl passt
+    (sonst hat Yahoo den Abschluss schon angepasst).
+    """
+    if t is None or t.empty or splits is None or aktien_jetzt is None or aktien_jetzt <= 0:
+        return t
+    s = pd.to_numeric(splits, errors="coerce").dropna()
+    s = s[s > 0]
+    if s.empty:
+        return t
+    t = t.copy()
+    for ts in t.index:
+        spaeter = s[s.index > ts]
+        faktor = float(np.prod(spaeter.values)) if len(spaeter) else 1.0
+        if abs(faktor - 1) < 1e-9:
+            continue
+        ref = t.at[ts, "aktien"] if "aktien" in t and pd.notna(t.at[ts, "aktien"]) else None
+        if ref is None and "aktien_verwaessert" in t and pd.notna(t.at[ts, "aktien_verwaessert"]):
+            ref = t.at[ts, "aktien_verwaessert"]
+        if not ref or abs(aktien_jetzt / ref / faktor - 1) > 0.35:
+            continue
+        for sp in ("aktien", "aktien_verwaessert"):
+            if sp in t:
+                t.at[ts, sp] = t.at[ts, sp] * faktor
+        if "eps" in t:
+            t.at[ts, "eps"] = t.at[ts, "eps"] / faktor
+    return t
+
+
+def multiples_eigen(close: pd.Series, t: pd.DataFrame, fx: float = 1.0) -> pd.DataFrame:
+    """Multiples zum Monatsende aus Kurs mal Aktienanzahl und dem zuletzt abgeschlossenen Geschäftsjahr.
+
+    close in Handelswährung, t aus ``tabelle`` (Berichtswährung, fx rechnet in die Handelswährung um)."""
+    if t is None or t.empty or close is None or close.dropna().empty:
+        return pd.DataFrame()
+    m = close.dropna().resample("ME").last()
+    m = m[m.index >= t.index[0]]
+    if m.empty:
+        return pd.DataFrame()
+    a = t.sort_index().reindex(m.index, method="ffill")
+    aktien = a["aktien"].fillna(a["aktien_verwaessert"])
+    mk = m * aktien
+    ev = mk + a["nettoschulden"].fillna(0) * fx
+
+    def pos(x):
+        return (x * fx).where(x > 0)
+
+    out = pd.DataFrame({
+        "KGV": mk / pos(a["gewinn"]), "KUV": mk / pos(a["umsatz"]), "KBV": mk / pos(a["eigenkapital"]),
+        "EV/Umsatz": ev / pos(a["umsatz"]), "EV/EBITDA": ev / pos(a["ebitda"]), "EV/EBIT": ev / pos(a["ebit"]),
+        "KCV (Kurs/FCF)": mk / pos(a["fcf"]), "FCF-Rendite": a["fcf"] * fx / mk}, index=m.index)
+    return out.replace([np.inf, -np.inf], np.nan).dropna(how="all")
+
+
 def veraenderung(df: pd.DataFrame, spalte: str) -> Optional[float]:
     """Veränderung des letzten Werts gegenüber dem vorletzten (relativ)."""
     if spalte not in df:
@@ -168,9 +228,10 @@ def ttm(df_q: Optional[pd.DataFrame], schluessel: str) -> Optional[float]:
 # ----------------------------------------------------------------------------
 # Qualität und Ausfallrisiko
 # ----------------------------------------------------------------------------
-def piotroski(ab: dict) -> tuple:
-    """Piotroski F-Score (0–9) aus den letzten zwei Geschäftsjahren. Gibt (Punkte, [(Kriterium, erfüllt)]) zurück."""
-    t = tabelle(ab)
+def piotroski(ab: dict, t: Optional[pd.DataFrame] = None) -> tuple:
+    """Piotroski F-Score (0–9) aus den letzten zwei Geschäftsjahren. Gibt (Punkte, [(Kriterium, erfüllt)]) zurück.
+    t: schon berechnete (nach Splits bereinigte) Jahrestabelle, sonst wird sie aus ab gebildet."""
+    t = tabelle(ab) if t is None else t
     if len(t) < 2:
         return None, []
     a, v = t.iloc[-1], t.iloc[-2]

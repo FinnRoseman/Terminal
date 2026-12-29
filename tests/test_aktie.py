@@ -113,3 +113,21 @@ def test_oberflaeche_bausteine():
     kopf = u.kopf_html("A & B", "AB", [("Börse", "NYSE"), ("Land", "")], "10,00", "USD", -0.01, "−0,10", "")
     assert "A &amp; B" in kopf and "Land" not in kopf and "minus" in kopf
     assert u.monate_html([3, 9]).count('class="ja"') == 2
+
+
+def test_split_bereinigung_und_eigene_multiples():
+    t = k.tabelle(_ab())
+    splits = pd.Series([5.0], index=pd.to_datetime(["2025-06-30"]))
+    b = k.split_bereinigen(t, splits, aktien_jetzt=49.5)  # 9,9 Mio. Aktien × 5
+    assert b.loc[pd.Timestamp("2025-12-31"), "aktien"] == pytest.approx(9.9)  # nach dem Split: kein Faktor mehr
+    assert b.loc[pd.Timestamp("2024-12-31"), "aktien"] == pytest.approx(50.0) and b.loc[pd.Timestamp("2024-12-31"), "eps"] == pytest.approx(0.16)
+    # Yahoo hat schon angepasst: Anzahl passt ohne Faktor zur heutigen
+    assert k.split_bereinigen(t, splits, aktien_jetzt=10.0).loc[pd.Timestamp("2024-12-31"), "eps"] == pytest.approx(0.8)
+    idx = pd.bdate_range("2023-01-01", "2026-12-29")
+    close = pd.Series(30.0, index=idx)
+    m = k.multiples_eigen(close, t, fx=1.0)
+    assert m.index[0] >= pd.Timestamp("2023-12-31")
+    juni = m.loc[pd.Timestamp("2026-06-30")]
+    assert juni["KGV"] == pytest.approx(30 * 9.9 / 10) and juni["EV/EBIT"] == pytest.approx((297 + 15) / 15)
+    leer = k.tabelle({"guv_j": pd.DataFrame({"Total Revenue": [None, 5.0]}, index=pd.to_datetime(["2021-12-31", "2022-12-31"]))})
+    assert leer.empty  # Zeilen mit fast nichts darin fallen weg
