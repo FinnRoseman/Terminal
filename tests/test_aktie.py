@@ -131,3 +131,12 @@ def test_split_bereinigung_und_eigene_multiples():
     assert juni["KGV"] == pytest.approx(30 * 9.9 / 10) and juni["EV/EBIT"] == pytest.approx((297 + 15) / 15)
     leer = k.tabelle({"guv_j": pd.DataFrame({"Total Revenue": [None, 5.0]}, index=pd.to_datetime(["2021-12-31", "2022-12-31"]))})
     assert leer.empty  # Zeilen mit fast nichts darin fallen weg
+
+
+def test_eigene_multiples_mit_anderer_aktiengattung():
+    t = k.tabelle(_ab())  # 9,9 Mio. Aktien im Abschluss
+    close = pd.Series(30.0, index=pd.bdate_range("2024-01-01", "2026-12-29"))
+    m = k.multiples_eigen(close, t, aktien_jetzt=9.9 * 1500)  # Kurs gilt für eine Gattung mit 1.500-facher Anzahl
+    assert m.loc[pd.Timestamp("2026-06-30"), "KGV"] == pytest.approx(30 * 9.9 * 1500 / 10)
+    assert k.multiples_eigen(close, t, aktien_jetzt=11.0).loc[pd.Timestamp("2026-06-30"), "KGV"] == \
+        pytest.approx(30 * 9.9 / 10)  # kleine Abweichung: Abschluss bleibt maßgeblich

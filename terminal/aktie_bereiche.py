@@ -1032,7 +1032,7 @@ def multiples_historie(a: Aktie) -> pd.DataFrame:
         hist.index = pd.to_datetime(hist.index)
         yahoo = pd.DataFrame({name: pd.to_numeric(hist[sp], errors="coerce") for name, sp in MULTIPLES if sp in hist},
                              index=hist.index).dropna(how="all", axis=1)
-    eigen = k.multiples_eigen(a.close, a.t, a.fx)
+    eigen = k.multiples_eigen(a.close, a.t, a.fx, a.aktien_jetzt)
     jahre_yahoo = k.jahre_zwischen(yahoo.index[0], yahoo.index[-1]) if len(yahoo) > 1 else 0
     if jahre_yahoo >= 3 or eigen.empty:
         basis = yahoo

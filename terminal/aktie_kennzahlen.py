@@ -182,10 +182,13 @@ def split_bereinigen(t: pd.DataFrame, splits: Optional[pd.Series], aktien_jetzt:
     return t
 
 
-def multiples_eigen(close: pd.Series, t: pd.DataFrame, fx: float = 1.0) -> pd.DataFrame:
+def multiples_eigen(close: pd.Series, t: pd.DataFrame, fx: float = 1.0,
+                    aktien_jetzt: Optional[float] = None) -> pd.DataFrame:
     """Multiples zum Monatsende aus Kurs mal Aktienanzahl und dem zuletzt abgeschlossenen Geschäftsjahr.
 
-    close in Handelswährung, t aus ``tabelle`` (Berichtswährung, fx rechnet in die Handelswährung um)."""
+    close in Handelswährung, t aus ``tabelle`` (Berichtswährung, fx rechnet in die Handelswährung um).
+    aktien_jetzt: heutige Anzahl in der Gattung des Kurses. Weicht die Anzahl im Abschluss um mehr als den Faktor 2
+    ab (z. B. Berkshire: Yahoo zählt in A-Aktien, der Kurs ist der der B-Aktie), wird sie darauf umgerechnet."""
     if t is None or t.empty or close is None or close.dropna().empty:
         return pd.DataFrame()
     m = close.dropna().resample("ME").last()
@@ -194,6 +197,11 @@ def multiples_eigen(close: pd.Series, t: pd.DataFrame, fx: float = 1.0) -> pd.Da
         return pd.DataFrame()
     a = t.sort_index().reindex(m.index, method="ffill")
     aktien = a["aktien"].fillna(a["aktien_verwaessert"])
+    zuletzt = aktien.dropna()
+    if aktien_jetzt and len(zuletzt) and zuletzt.iloc[-1] > 0:
+        r = aktien_jetzt / float(zuletzt.iloc[-1])
+        if r > 2 or r < 0.5:
+            aktien = aktien * r
     mk = m * aktien
     ev = mk + a["nettoschulden"].fillna(0) * fx
 
