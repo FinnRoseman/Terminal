@@ -22,6 +22,14 @@ REIHEN = {"umsatz": "#0A7299", "ebit": "#12A06A", "gewinn": "#93BD2A"}
 INK, TEXT, GRAU, LINIE, GITTER = "#14284B", "#1E2633", "#5D6878", "#D5DBE3", "#E3E7ED"
 PLUS, MINUS = "#1E7A4C", "#B42318"
 
+# Name der Seite im Terminal (die Datei heißt weiter aktienbewertung.py, damit Links und Sprünge gültig bleiben)
+MARKE = ('<div class="ab ab-marke"><span class="a">Deep Research</span>'
+         '<span class="b">Aktienanalyse und fairer Wert</span></div>')
+START = ('<div class="ab ab-start"><div class="h">Was ist die Aktie wirklich wert?</div>'
+         '<div class="p">Gib oben einen Ticker ein und drück Enter. Du bekommst Kurs, Financials, Dividende, '
+         'Prognosen der Analysten, Aktionäre und Risiko auf einen Blick, dazu im Bereich Bewertung den fairen Wert '
+         'aus mehreren Methoden.</div><div class="q">Oder probier eines dieser Unternehmen aus:</div></div>')
+
 SERIF_URL = "https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap"
 
 CSS = """<style>

@@ -1,4 +1,4 @@
-"""Seite Aktienbewertung: Aktienanalyse in Bereichen (Überblick, Aktienkurs, Financials, Bewertung …).
+"""Seite Deep Research: Aktienanalyse in Bereichen (Überblick, Aktienkurs, Financials, Bewertung …).
 
 Aufbau wie bei großen Research-Portalen: Kopf mit Kurs, Bereichsleiste, je Bereich Kennzahlen, Diagramme und Tabellen
 aus Yahoo Finance. Im Bereich Bewertung steht das Bewertungsmodell (fairer Wert je Aktie aus Sicht eines Aktionärs,
@@ -121,12 +121,12 @@ st.session_state.setdefault("ab_ticker_feld", "")
 with st.form("suche", border=False):
     c = st.columns([2.2, 3.0, 2.3, 1.3], vertical_alignment="bottom")
     with c[0]:
-        html(d.MARKE)
+        html(au.MARKE)
     eingabe = c[1].text_input("Ticker wie bei Yahoo Finance", key="ab_ticker_feld",
                               placeholder="z. B. AAPL, SIE.DE, NOVO-B.CO")
     ltm = c[2].toggle("Letzte 12 Monate", value=True, key="ab_ltm",
                       help="An: letzte vier Quartale (LTM). Aus: letztes Geschäftsjahr.")
-    abgeschickt = c[3].form_submit_button("Bewerten", type="primary")
+    abgeschickt = c[3].form_submit_button("Analysieren", type="primary")
 los = abgeschickt or st.session_state.pop("ab_auto_los", False)
 
 if los and eingabe.strip():
@@ -143,7 +143,7 @@ if los and eingabe.strip():
         st.error(f"Daten für „{t}“ konnten nicht geladen werden: {text}"
                  + (f" Angezeigt wird weiter {alt.name}." if alt is not None else ""))
     if firma is not None and ohne_stammdaten(firma):
-        firma_laden.clear()  # unvollständige Daten nicht zwischenspeichern, damit „Bewerten“ neu lädt
+        firma_laden.clear()  # unvollständige Daten nicht zwischenspeichern, damit „Analysieren“ neu lädt
     if firma is not None:
         zuruecksetzen()
         st.session_state.pop("ab_ergebnis", None)
@@ -156,7 +156,7 @@ if los and eingabe.strip():
 # Startseite
 # ============================================================================
 if "ab_firma" not in st.session_state:
-    html(d.START)
+    html(au.START)
     st.pills("Beispiele", list(d.BEISPIELE), format_func=lambda k: d.BEISPIELE[k], key="ab_bsp",
              on_change=beispiel_gewaehlt, selection_mode="single", label_visibility="collapsed")
     html(d.SCHRITTE)
@@ -180,7 +180,7 @@ bereiche.kopf(aktie)
 if ohne_stammdaten(f):
     st.warning("Yahoo Finance hat gerade keine Stammdaten geliefert (Name, Branche, Beta, Analystenschätzungen). "
                "Kurs und Abschlüsse sind geladen, der Unternehmenstyp ist aber nur geraten. "
-               "Klick in ein, zwei Minuten noch einmal auf „Bewerten“."
+               "Klick in ein, zwei Minuten noch einmal auf „Analysieren“."
                + (f" Fehlermeldung von Yahoo: {f.yahoo_fehler}" if getattr(f, "yahoo_fehler", "") else ""))
 b = st.columns([1.5, 1.7, 5])
 if b[0].button("Auf die Watchlist", icon=":material/visibility:", key="tb_ab_wl"):

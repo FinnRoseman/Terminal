@@ -52,7 +52,7 @@ seiten = {
         st.Page("seiten/nachrichten.py", title="Nachrichten", icon=":material/newspaper:"),
     ],
     "Aktien": [
-        st.Page("seiten/aktienbewertung.py", title="Aktienbewertung", icon=":material/query_stats:"),
+        st.Page("seiten/aktienbewertung.py", title="Deep Research", icon=":material/query_stats:"),
         st.Page("seiten/watchlist.py", title="Watchlist", icon=":material/visibility:"),
         st.Page("seiten/screener.py", title="Screener", icon=":material/filter_alt:"),
     ],
