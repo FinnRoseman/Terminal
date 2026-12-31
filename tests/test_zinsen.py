@@ -98,3 +98,11 @@ def test_snb_und_kanada():
     assert list(s.values) == [0.0, 0.25]
     boc = {"observations": [{"d": "2026-12-09", "V39079": {"v": "2.25"}}, {"d": "2026-12-10", "V39079": {"v": "2.50"}}]}
     assert quellen.valet_reihe(boc, "V39079").iloc[-1] == 2.5
+
+
+def test_boj():
+    antwort = {"STATUS": 200, "RESULTSET": [{"SERIES_CODE": "MADR1Z@D",
+               "VALUES": {"SURVEY_DATES": [20260916, 20260917, 20260918], "VALUES": [1.25, None, 1.5]}}]}
+    s = quellen.boj_reihe(antwort)
+    assert list(s.values) == [1.25, 1.5] and s.index[-1] == pd.Timestamp("2026-09-18")
+    assert quellen.boj_reihe({"STATUS": 400}).empty

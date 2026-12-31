@@ -356,6 +356,40 @@ def valet_reihe(daten: dict, code: str) -> pd.Series:
     return pd.Series(werte, dtype=float).sort_index()
 
 
+def boj_reihe(daten) -> pd.Series:
+    """Reihe aus der Schnittstelle der Bank of Japan (JSON). Gesucht wird ein Eintrag mit gleich langen Listen
+    SURVEY_DATES und VALUES; Daten wie 20261230 oder 202612."""
+    def finden(obj):
+        if isinstance(obj, dict):
+            schluessel = {str(k).upper(): k for k in obj}
+            if "SURVEY_DATES" in schluessel and "VALUES" in schluessel:
+                d, v = obj[schluessel["SURVEY_DATES"]], obj[schluessel["VALUES"]]
+                if isinstance(d, list) and isinstance(v, list) and len(d) == len(v):
+                    return d, v
+            for wert in obj.values():
+                treffer = finden(wert)
+                if treffer:
+                    return treffer
+        elif isinstance(obj, list):
+            for wert in obj:
+                treffer = finden(wert)
+                if treffer:
+                    return treffer
+        return None
+    treffer = finden(daten)
+    if not treffer:
+        return pd.Series(dtype=float)
+    werte = {}
+    for d, v in zip(*treffer):
+        text = str(d).strip()
+        datum = pd.to_datetime(text, format={8: "%Y%m%d", 6: "%Y%m"}.get(len(text)), errors="coerce") \
+            if text.isdigit() else pd.to_datetime(text, errors="coerce")
+        wert = _zahl(v)
+        if not pd.isna(datum) and wert == wert:
+            werte[datum] = wert
+    return pd.Series(werte, dtype=float).sort_index()
+
+
 def boe_csv(text: str, namen: dict) -> pd.DataFrame:
     """Bank-of-England-Datenbank (CSV): Kopfzeile DATE plus Reihencodes, Datum wie „29 Dec 2026“.
     namen: Reihencode → Spaltenname (z. B. IUDMNZC → 10Y)."""

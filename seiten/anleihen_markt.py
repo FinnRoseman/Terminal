@@ -241,7 +241,8 @@ with c1:
                f"{z['seit']:%d.%m.%Y}" if z["seit"] is not None else ""),
               (bp_text(z["jahr"]), ui.richtung(z["jahr"]))] for z in zeilen],
             fuss="Fed: Obergrenze des Zielbands; EZB: Einlagesatz. Quelle: BIS; antwortet sie nicht, direkt die "
-                 "Notenbanken (Japan dann als Monatswert der OECD über FRED)."),
+                 "Notenbanken. Japan dann abgeleitet aus dem Basiskreditzins der BoJ (seit März 2024 "
+                 "0,25 Prozentpunkte über dem Ziel für Tagesgeld)."),
             unsafe_allow_html=True)
     else:
         st.info("Leitzinsen: Daten gerade nicht verfügbar.")
@@ -298,6 +299,9 @@ with st.expander("Status der Datenquellen"):
         ("Bank of England", zinsdaten.FEHLER.get("Bank of England", ""), stand_text(erg["gb"])),
         ("Finanzministerium Japan", zinsdaten.FEHLER.get("Finanzministerium Japan", ""), stand_text(jp)),
         ("BIS (Leitzinsen)", zinsdaten.FEHLER.get("BIS (Leitzinsen)", ""), stand_text(erg["cb"])),
+        *[(f"Leitzins direkt: {zinsdaten.NOTENBANKEN[k]}", zinsdaten.FEHLER.get(f"Leitzins {k}", ""),
+           stand_text(am.bereinigt(erg["cb"][k])) if k in getattr(erg["cb"], "columns", []) else "")
+          for k in ("US", "XM", "GB", "JP", "CH", "CA") if zinsdaten.FEHLER.get("BIS (Leitzinsen)")],
         ("Yahoo Finance (ETFs)", "" if len(kurse) else "nicht erreichbar", stand_text(kurse)),
     ]
     st.markdown(ui.tabelle_html(["Quelle", "Stand", "Hinweis"],

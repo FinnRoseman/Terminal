@@ -264,6 +264,28 @@ def _kanada(jahre: int) -> pd.Series:
     return quellen.valet_reihe(r.json(), "V39079")
 
 
+BOJ_NEGATIVZINS = pd.Timestamp("2016-02-16")   # −0,1 % auf Überschussreserven bis März 2024
+BOJ_WENDE = pd.Timestamp("2024-03-19")         # seither liegt der Basiskreditzins 0,25 Pp über dem Tagesgeld-Ziel
+
+
+def _japan_leitzins(jahre: int) -> pd.Series:
+    """Leitzins der Bank of Japan, abgeleitet aus dem Basiskreditzins (BoJ-Schnittstelle, Tageswerte):
+    seit 19.03.2024 Basiskreditzins minus 0,25 Pp (bis Juli 2024 ergibt das die Mitte der Spanne 0 bis 0,1 %),
+    davor −0,1 % (Negativzins seit Februar 2016)."""
+    start = pd.Timestamp(_start(jahre))
+    r = requests.get("https://www.stat-search.boj.or.jp/api/v1/getDataCode",
+                     params={"format": "json", "lang": "en", "db": "IR01", "code": "MADR1Z@D",
+                             "startDate": f"{start:%Y%m}"}, headers=KOPF, timeout=20)
+    r.raise_for_status()
+    kredit = quellen.boj_reihe(r.json())
+    if kredit.empty:
+        raise LookupError("BoJ-Basiskreditzins leer.")
+    tage = pd.bdate_range(max(start, BOJ_NEGATIVZINS), kredit.index.max())
+    kredit = kredit.reindex(kredit.index.union(tage)).ffill()
+    leitzins = (kredit - 0.25).where(kredit.index >= BOJ_WENDE, -0.10)
+    return leitzins[leitzins.index >= max(start, BOJ_NEGATIVZINS)].dropna()
+
+
 def _direkt(jahre: int) -> dict:
     """Leitzinsen direkt bei den Notenbanken (bzw. über FRED), falls die BIS nicht antwortet."""
     from terminal import daten
@@ -274,15 +296,28 @@ def _direkt(jahre: int) -> dict:
         "GB": lambda: _boe({"IUDBEDR": "BANK"}, jahre)["BANK"],
         "CH": lambda: _snb_leitzins(jahre),
         "CA": lambda: _kanada(jahre),
-        "JP": lambda: daten.fred("IRSTCB01JPM156N"),  # OECD, Monatswert
+        "JP": lambda: _japan_leitzins(jahre),
     }
+
+    def holen(paar):
+        kz, fn = paar
+        try:
+            wert = fn()
+            _ok(f"Leitzins {kz}")
+            return wert
+        except Exception as e:
+            _fehler(f"Leitzins {kz}", e)
+            return pd.Series(dtype=float)
+
     with ThreadPoolExecutor(max_workers=6) as pool:
-        ergebnisse = dict(zip(abrufe, pool.map(lambda f: _sicher(f), abrufe.values())))
-    return {k: s[s.index >= start] for k, s in ergebnisse.items() if len(s)}
+        ergebnisse = dict(zip(abrufe, pool.map(holen, abrufe.items())))
+    aktuell = pd.Timestamp.today() - pd.Timedelta(days=400)  # eingestellte Reihen nicht als aktuell zeigen
+    return {k: s[s.index >= start] for k, s in ergebnisse.items() if len(s) and s.index.max() >= aktuell}
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def _leitzinsen(jahre: int) -> pd.DataFrame:
+    """BIS zuerst; fehlende Notenbanken direkt (Fed, EZB, BoE, SNB, Bank of Canada, BoJ abgeleitet)."""
     try:
         bis = _bis(jahre)
         _ok("BIS (Leitzinsen)")
