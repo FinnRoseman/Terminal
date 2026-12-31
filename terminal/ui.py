@@ -79,6 +79,7 @@ gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-v
 .tt-z .v{font-size:.88rem;white-space:nowrap}
 .plus{color:#1E7A4C}.minus{color:#B42318}.null{color:#5D6878}
 .tt-spark{display:block;width:100%;height:28px}
+.tt-gruppe .gf{font-size:.74rem;color:#5D6878;padding:.45rem 0 .35rem;border-top:1px solid #EDF0F4}
 /* Spalten passen sich der Breite der Karte an: erst fällt „1 Monat“ weg, dann „1 Jahr“, dann „YTD“ */
 @container (max-width:700px){
 .tt-z{grid-template-columns:minmax(7rem,1.5fr) minmax(5rem,1fr) repeat(3,minmax(4.4rem,1fr)) minmax(4rem,1.2fr)}
@@ -95,9 +96,20 @@ gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-v
 
 /* Kennzahl-Kacheln (Makro) */
 .tt-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0;margin:.3rem 0 1.4rem;
-background:#fff;border:1px solid #D5DBE3;border-radius:10px}
-.tt-kacheln>div{padding:.9rem 1.1rem;border-left:1px solid #EDF0F4}
-.tt-kacheln>div:first-child{border-left:0}
+background:#fff;border:1px solid #D5DBE3;border-radius:10px;overflow:hidden}
+/* Trennlinien links und oben als Schatten: am Rand der Karte werden sie abgeschnitten, auch nach einem Umbruch */
+.tt-kacheln>div{padding:.9rem 1.1rem;min-width:0;box-shadow:-1px 0 0 #EDF0F4,0 -1px 0 #EDF0F4}
+
+/* Einfache Zahlentabellen (Anleihen) */
+.tt-tab{background:#fff;border:1px solid #D5DBE3;border-radius:10px;padding:.7rem 1.1rem .4rem;margin-bottom:1.1rem;
+overflow-x:auto}
+.tt-tab table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
+.tt-tab th{font-size:.74rem;font-weight:500;color:#5D6878;text-align:right;padding:.25rem .5rem .4rem;white-space:nowrap}
+.tt-tab td{padding:.5rem .5rem;border-top:1px solid #EDF0F4;text-align:right;white-space:nowrap}
+.tt-tab th:first-child,.tt-tab td:first-child{text-align:left;padding-left:0}
+.tt-tab td:first-child{font-weight:640;color:#1E2633;white-space:normal}
+.tt-tab td .tk{display:block;font-size:.72rem;color:#5D6878;font-weight:500}
+.tt-tab .gf{font-size:.74rem;color:#5D6878;padding:.45rem 0 .3rem;border-top:1px solid #EDF0F4}
 .tt-kacheln .l{font-size:.8rem;color:#5D6878}
 .tt-kacheln .w{font-stretch:84%;font-weight:720;font-size:1.75rem;color:#14284B;line-height:1.15;font-variant-numeric:tabular-nums}
 .tt-kacheln .h{font-size:.78rem;color:#5D6878}
@@ -167,20 +179,25 @@ def sparkline(werte: list, breite: int = 100, hoehe: int = 28) -> str:
             f'<circle cx="{fx:.1f}" cy="{fy:.1f}" r="2.2" fill="#14284B"/></svg>')
 
 
-def kurstabelle_html(titel: str, zeilen: list) -> str:
-    kopf = ('<div class="tt-z kopfzeile"><div>Name</div><div class="r">Kurs</div><div class="r">Heute</div>'
-            '<div class="r m">1 Monat</div><div class="r y">YTD</div><div class="r j">1 Jahr</div>'
-            '<div>3 Monate</div></div>')
+def kurstabelle_html(titel: str, zeilen: list, wert_titel: str = "Kurs", fuss: str = "",
+                     zins_spalten: bool = False, verlauf_titel: str = "3 Monate") -> str:
+    # Welche Spalte bei schmaler Karte zuerst wegfällt: m, dann j, dann y. Bei Renditen ist YTD am entbehrlichsten.
+    km, ky, kj = ("j", "m", "y") if zins_spalten else ("m", "y", "j")
+    kopf = (f'<div class="tt-z kopfzeile"><div>Name</div><div class="r">{esc(wert_titel)}</div><div class="r">{"1 Tag" if zins_spalten else "Heute"}</div>'
+            f'<div class="r {km}">1 Monat</div><div class="r {ky}">YTD</div><div class="r {kj}">1 Jahr</div>'
+            f'<div>{esc(verlauf_titel)}</div></div>')
     teile = [f'<div class="ab tt-gruppe"><div class="gt">{esc(titel)}</div>', kopf]
     for z in zeilen:
         teile.append(
             f'<div class="tt-z"><div class="n">{esc(z.name)}<span class="tk">{esc(z.ticker)}</span></div>'
             f'<div class="r k">{kurs_text(z.kurs, z.art)}</div>'
             f'<div class="r v {richtung(z.tag)}">{aenderung(z.tag, z.art, 2)}</div>'
-            f'<div class="r v m {richtung(z.monat)}">{aenderung(z.monat, z.art)}</div>'
-            f'<div class="r v y {richtung(z.ytd)}">{aenderung(z.ytd, z.art)}</div>'
-            f'<div class="r v j {richtung(z.jahr)}">{aenderung(z.jahr, z.art)}</div>'
+            f'<div class="r v {km} {richtung(z.monat)}">{aenderung(z.monat, z.art)}</div>'
+            f'<div class="r v {ky} {richtung(z.ytd)}">{aenderung(z.ytd, z.art)}</div>'
+            f'<div class="r v {kj} {richtung(z.jahr)}">{aenderung(z.jahr, z.art)}</div>'
             f'<div>{sparkline(z.verlauf)}</div></div>')
+    if fuss:
+        teile.append(f'<div class="gf">{esc(fuss)}</div>')
     teile.append("</div>")
     return "".join(teile)
 
@@ -196,6 +213,21 @@ def band_html(zeilen: list) -> str:
     zusammenfassung = ", ".join(f"{z.name} {kurs_text(z.kurs, z.art)}" for z in gueltig)
     return (f'<div class="ab tt-band" role="marquee" aria-label="{esc(zusammenfassung)}">'
             f'<div class="spur">{el}<span aria-hidden="true" style="display:contents">{el}</span></div></div>')
+
+
+def tabelle_html(kopf: list, zeilen: list, fuss: str = "") -> str:
+    """Schlichte Zahlentabelle. zeilen: Listen von Zellen; eine Zelle ist Text oder (Text, Klasse) bzw.
+    (Text, Klasse, Unterzeile). Klasse z. B. „plus“/„minus“ für die Richtung."""
+    def zelle(z):
+        if isinstance(z, tuple):
+            text, klasse = z[0], z[1] if len(z) > 1 else ""
+            unter = f'<span class="tk">{esc(z[2])}</span>' if len(z) > 2 and z[2] else ""
+            return f'<td class="{esc(klasse)}">{esc(text)}{unter}</td>'
+        return f"<td>{esc(z)}</td>"
+    k = "".join(f"<th>{esc(x)}</th>" for x in kopf)
+    z = "".join("<tr>" + "".join(zelle(c) for c in r) + "</tr>" for r in zeilen)
+    f = f'<div class="gf">{esc(fuss)}</div>' if fuss else ""
+    return f'<div class="ab tt-tab"><table><thead><tr>{k}</tr></thead><tbody>{z}</tbody></table>{f}</div>'
 
 
 def kacheln_html(kacheln: list) -> str:

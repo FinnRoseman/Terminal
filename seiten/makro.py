@@ -1,4 +1,4 @@
-"""Seite Makro: Leitzinsen, Inflation, Arbeitsmarkt und Zinskurven für Euroraum und USA."""
+"""Seite Makro: Leitzinsen, Inflation, Arbeitsmarkt, Zinskurven und Credit Spreads für Euroraum und USA."""
 from __future__ import annotations
 
 import pandas as pd
@@ -7,10 +7,12 @@ import streamlit as st
 
 from bewertung import design as d
 from bewertung.design import FARBEN, zahl
-from terminal import daten, quellen, ui
+from terminal import anleihen_markt as am
+from terminal import daten, quellen, ui, zins_grafik
 
-st.markdown(ui.kopf_html("Makro", "Leitzinsen, Inflation, Arbeitsmarkt und Zinskurven. Offizielle Daten der EZB "
-                                  "und der Federal Reserve Bank of St. Louis (FRED)."), unsafe_allow_html=True)
+st.markdown(ui.kopf_html("Makro", "Leitzinsen, Inflation, Arbeitsmarkt, Zinskurven und Risikoaufschläge von "
+                                  "Unternehmensanleihen. Offizielle Daten der EZB und der Federal Reserve Bank of "
+                                  "St. Louis (FRED)."), unsafe_allow_html=True)
 
 MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 EZ_FARBE, US_FARBE = FARBEN["methode"], FARBEN["brass"]
@@ -31,10 +33,10 @@ NBSP = "\u00a0"
 
 
 def kachel(label: str, s: pd.Series, monatlich: bool, einheit: str = "%", vergleich: str = "Vormonat",
-           seit=None):
+           seit=None, stellen: int = 2):
     if s.empty:
         return (label, "–", "Daten gerade nicht verfügbar")
-    wert = f"{zahl(s.iloc[-1], 2)} {einheit}".strip()
+    wert = f"{zahl(s.iloc[-1], stellen)} {einheit}".strip()
     if seit is not None:
         return (label, wert, f"gilt seit {seit:%d.%m.%Y}")
     hinweis = stand(s, monatlich)
@@ -43,7 +45,7 @@ def kachel(label: str, s: pd.Series, monatlich: bool, einheit: str = "%", vergle
     elif not monatlich and len(s) > 260:
         vorjahr = s[s.index <= s.index[-1] - pd.DateOffset(years=1)]
         if len(vorjahr):
-            hinweis += f", vor einem Jahr {zahl(vorjahr.iloc[-1], 2)}{NBSP}{einheit}"
+            hinweis += f", vor einem Jahr {zahl(vorjahr.iloc[-1], stellen)}{NBSP}{einheit}"
     return (label, wert, hinweis)
 
 
@@ -180,3 +182,88 @@ with c2:
         kurve_zeichnen("US-Staatsanleihen", punkte_us(heute), punkte_us(vorjahr), heute, vorjahr)
     else:
         st.info("US-Zinskurve: Daten gerade nicht verfügbar.")
+
+st.page_link("seiten/anleihen_markt.py", label="Mehr Renditen, Kurven und Spreads auf der Seite Anleihen",
+             icon=":material/arrow_forward:")
+
+# ----------------------------------------------------------------------------
+# Credit Spreads
+# ----------------------------------------------------------------------------
+st.subheader("Credit Spreads")
+st.caption("Wie viel Zins Unternehmen über Staatsanleihen gleicher Laufzeit zahlen müssen (optionsbereinigter "
+           "Aufschlag, OAS). Steigende Aufschläge zeigen Stress am Kreditmarkt, sehr enge Aufschläge viel "
+           "Risikobereitschaft. 100 Basispunkte (Bp) sind 1 Prozentpunkt.")
+
+OAS = [("BAMLC0A0CM", "US Investment Grade"), ("BAMLC0A4CBBB", "US BBB"), ("BAMLH0A0HYM2", "US High Yield"),
+       ("BAMLH0A3HYC", "US CCC und schlechter"), ("BAMLHE00EHYIOAS", "Euro High Yield"),
+       ("BAMLEMCBPIOAS", "Schwellenländer, Unternehmen")]
+RATINGS = [("BAMLC0A1CAAA", "AAA"), ("BAMLC0A2CAA", "AA"), ("BAMLC0A3CA", "A"), ("BAMLC0A4CBBB", "BBB"),
+           ("BAMLH0A1HYBB", "BB"), ("BAMLH0A2HYB", "B"), ("BAMLH0A3HYC", "CCC")]
+with st.spinner("Lade Credit Spreads …"):
+    kredit = daten.fred_mehrere([c for c, _ in OAS + RATINGS] + ["BAA10Y", "USREC"])
+bp = {c: s * 100 for c, s in kredit.items() if c != "USREC"}
+
+
+def kachel_bp(label: str, s: pd.Series, zusatz: str = ""):
+    label, wert, hinweis = kachel(label, s, False, "Bp", stellen=0)
+    if zusatz and not s.empty:
+        hinweis += zusatz
+    return (label, wert, hinweis)
+
+
+def spanne(s: pd.Series) -> str:
+    return f", 3 Jahre: {zahl(s.min(), 0)} bis {zahl(s.max(), 0)}{NBSP}Bp" if len(s) > 250 else ""
+
+
+baa = bp["BAA10Y"]
+baa_lage = am.lage_text(am.perzentil(baa))
+st.markdown(ui.kacheln_html(
+    [kachel_bp(n, bp[c], spanne(bp[c])) for c, n in OAS]
+    + [kachel_bp("Moody's Baa minus 10 J. Treasury", baa, f", seit 1986 {baa_lage}" if baa_lage else "")]),
+    unsafe_allow_html=True)
+
+c1, c2 = st.columns(2, gap="medium")
+with c1:
+    st.markdown("**Aufschläge der letzten drei Jahre**")
+    fig = zins_grafik.linien([("US Investment Grade", bp["BAMLC0A0CM"], am.SERIEN[0]),
+                              ("US BBB", bp["BAMLC0A4CBBB"], am.SERIEN[2]),
+                              ("US High Yield", bp["BAMLH0A0HYM2"], am.SERIEN[1]),
+                              ("Euro High Yield", bp["BAMLHE00EHYIOAS"], am.SERIEN[3])],
+                             "Basispunkte", stellen=0, einheit="Bp")
+    if fig is None:
+        st.info("Credit Spreads: Daten gerade nicht verfügbar.")
+    else:
+        st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+with c2:
+    st.markdown("**Aufschlag nach Rating, heute und vor einem Jahr**")
+    namen, heute_bp, vorjahr_bp = [], [], []
+    for code, name in RATINGS:
+        s = bp[code]
+        if s.empty:
+            continue
+        namen.append(name)
+        heute_bp.append(float(s.iloc[-1]))
+        alt = am.zum_stichtag(s, s.index[-1] - pd.DateOffset(years=1))
+        vorjahr_bp.append(alt if alt is not None else float("nan"))
+    fig = zins_grafik.balken(namen, heute_bp, "Basispunkte", am.SERIEN[0], vergleich=vorjahr_bp,
+                             vergleich_name="vor einem Jahr", name="heute", einheit="Bp")
+    if fig is None:
+        st.info("Aufschläge nach Rating: Daten gerade nicht verfügbar.")
+    else:
+        st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+
+st.markdown("**Langer Vergleich: Moody's Baa-Unternehmensanleihen minus 10-jährige US-Staatsanleihe**")
+fig = zins_grafik.linien([("Baa minus 10 J.", baa, am.SERIEN[0])], "Basispunkte", stellen=0, einheit="Bp",
+                         rezessionen=kredit["USREC"], hoehe=300)
+if fig is None:
+    st.info("Moody's-Aufschlag: Daten gerade nicht verfügbar.")
+else:
+    if len(baa) > 20:
+        fig.add_hline(y=float(baa.median()), line=dict(color=FARBEN["muted"], width=1, dash="dot"),
+                      annotation_text=f"Median {zahl(baa.median(), 0)} Bp", annotation_position="top left",
+                      annotation_font=dict(size=12, color=FARBEN["muted"]))
+    st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+st.caption("Graue Flächen: US-Rezessionen laut NBER. Die ICE-BofA-Indizes stellt FRED seit April 2026 nur noch "
+           "für die letzten drei Jahre bereit; für den langen Vergleich dient deshalb der Moody's-Aufschlag "
+           "(Tageswerte seit 1986). Quellen: ICE Data Indices, LLC, und Moody's, über FRED (Federal Reserve Bank "
+           "of St. Louis).")

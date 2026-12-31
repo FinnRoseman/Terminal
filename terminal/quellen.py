@@ -156,3 +156,197 @@ def rss(text: str, quelle: str) -> list:
             out.append({"titel": titel, "link": link, "quelle": quelle,
                         "zeit": _zeit(_text(entry, f"{atom}updated", f"{atom}published"))})
     return out
+
+
+# ----------------------------------------------------------------------------
+# Zinsen: Bundesbank, BIS, EZB (SDMX), Finanzministerium Japan, Bank of England
+# ----------------------------------------------------------------------------
+def _zahl(text) -> float:
+    """Zahl aus Text mit Punkt oder Komma als Dezimaltrenner; „.“, „-“ oder leer bedeuten fehlend."""
+    if text is None:
+        return float("nan")
+    t = str(text).strip().strip('"').replace("\u2212", "-")
+    if t in ("", ".", "-", "–", "NaN", "nan", "ND", "n.a."):
+        return float("nan")
+    if "," in t and "." not in t:
+        t = t.replace(",", ".")
+    try:
+        return float(t)
+    except ValueError:
+        return float("nan")
+
+
+def _trenner(text: str) -> str:
+    kopf = str(text).lstrip("\ufeff").splitlines()[0] if str(text).strip() else ""
+    return ";" if kopf.count(";") > kopf.count(",") else ","
+
+
+def sdmx_csv(text: str, merkmal: Optional[str] = None) -> pd.DataFrame:
+    """SDMX-CSV (EZB, BIS, Bundesbank) in eine Tabelle Datum × Reihe.
+
+    merkmal: Spalte, die die Reihen unterscheidet (z. B. REF_AREA). Ohne Angabe heißt die einzige Spalte „wert“."""
+    try:
+        df = pd.read_csv(io.StringIO(str(text).lstrip("\ufeff")), sep=_trenner(text), dtype=str)
+    except (pd.errors.ParserError, ValueError, IndexError):
+        return pd.DataFrame()
+    spalten = {c.upper(): c for c in df.columns}
+    if "TIME_PERIOD" not in spalten or "OBS_VALUE" not in spalten:
+        return pd.DataFrame()
+    df = df.copy()
+    df["_wert"] = df[spalten["OBS_VALUE"]].map(_zahl)
+    df["_datum"] = pd.to_datetime(df[spalten["TIME_PERIOD"]], errors="coerce")
+    df = df.dropna(subset=["_datum", "_wert"])
+    if df.empty:
+        return pd.DataFrame()
+    if merkmal is not None and merkmal not in df.columns:
+        merkmal = spalten.get(merkmal.upper())
+    if merkmal is None:
+        return df.groupby("_datum")["_wert"].last().to_frame("wert").sort_index()
+    tab = df.pivot_table(index="_datum", columns=merkmal, values="_wert", aggfunc="last")
+    tab.index.name = None
+    tab.columns.name = None
+    return tab.sort_index()
+
+
+def _sdmx_xml_zeilen(text: str) -> list:
+    """Beobachtungen aus SDMX-ML (generisch oder strukturspezifisch): Liste von (Reihenschlüssel, Datum, Wert)."""
+    try:
+        wurzel = ET.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
+    except ET.ParseError:
+        return []
+    def lokal(tag):
+        return tag.rsplit("}", 1)[-1]
+    out = []
+    for serie in wurzel.iter():
+        if lokal(serie.tag) != "Series":
+            continue
+        teile = list(serie.attrib.values())
+        for el in serie:
+            if lokal(el.tag) == "SeriesKey":
+                teile += [v.get("value", "") for v in el if lokal(v.tag) == "Value"]
+        schluessel = ".".join(teile)
+        for obs in serie:
+            if lokal(obs.tag) != "Obs":
+                continue
+            zeit, wert = obs.get("TIME_PERIOD"), obs.get("OBS_VALUE")
+            for el in obs:
+                if lokal(el.tag) == "ObsDimension":
+                    zeit = el.get("value")
+                elif lokal(el.tag) == "ObsValue":
+                    wert = el.get("value")
+            if zeit is not None and wert is not None:
+                out.append((schluessel, zeit, wert))
+    return out
+
+
+def sdmx_tabelle(text: str, muster: str) -> pd.DataFrame:
+    """SDMX-Antwort (CSV oder XML) in eine Tabelle Datum × Reihe.
+
+    muster: regulärer Ausdruck mit einer Gruppe; sie benennt die Reihe (z. B. r"R(\\d{2})XX" für die Laufzeit in der
+    Bundesbank-Zinsstruktur oder r"^(US|XM|GB)$" für Länder). Gesucht wird in jeder Spalte bzw. im Reihenschlüssel."""
+    text = str(text or "")
+    if text.lstrip().startswith("<"):
+        zeilen = []
+        for schluessel, zeit, wert in _sdmx_xml_zeilen(text):
+            treffer = None
+            for teil in [schluessel] + schluessel.split("."):
+                m = re.search(muster, teil)
+                if m:
+                    treffer = m.group(1)
+                    break
+            if treffer is not None:
+                zeilen.append((treffer, pd.to_datetime(zeit, errors="coerce"), _zahl(wert)))
+        df = pd.DataFrame(zeilen, columns=["reihe", "datum", "wert"]).dropna()
+    else:
+        try:
+            roh = pd.read_csv(io.StringIO(text.lstrip("\ufeff")), sep=_trenner(text), dtype=str)
+        except (pd.errors.ParserError, ValueError, IndexError):
+            return pd.DataFrame()
+        spalten = {c.upper(): c for c in roh.columns}
+        if "TIME_PERIOD" not in spalten or "OBS_VALUE" not in spalten:
+            return pd.DataFrame()
+        reihe = None
+        for c in roh.columns:
+            if c in (spalten["TIME_PERIOD"], spalten["OBS_VALUE"]):
+                continue
+            gefunden = roh[c].astype(str).str.extract(muster, expand=False)
+            if gefunden.notna().all():
+                reihe = gefunden
+                break
+        if reihe is None:
+            return pd.DataFrame()
+        df = pd.DataFrame({"reihe": reihe, "datum": pd.to_datetime(roh[spalten["TIME_PERIOD"]], errors="coerce"),
+                           "wert": roh[spalten["OBS_VALUE"]].map(_zahl)}).dropna()
+    if df.empty:
+        return pd.DataFrame()
+    tab = df.pivot_table(index="datum", columns="reihe", values="wert", aggfunc="last")
+    tab.index.name = None
+    tab.columns.name = None
+    return tab.sort_index()
+
+
+def bundesbank_csv(text: str) -> pd.Series:
+    """Eine Zeitreihe der Bundesbank: SDMX-CSV oder das CSV des Download-Bereichs (Kopfzeilen, Datum; Wert)."""
+    tab = sdmx_csv(text)
+    if not tab.empty and tab.shape[1] == 1:
+        return tab.iloc[:, 0].rename(None)
+    werte = {}
+    for zeile in str(text).splitlines():
+        m = re.match(r'^\s*"?(\d{4}-\d{2}(?:-\d{2})?)"?\s*[;,]\s*"?([^;"]*)"?', zeile)
+        if m:
+            v = _zahl(m.group(2))
+            if v == v:  # nicht NaN
+                werte[pd.Timestamp(m.group(1))] = v
+    return pd.Series(werte, dtype=float).sort_index()
+
+
+def _laufzeit_spalte(name: str) -> Optional[str]:
+    """„10Y“, „10J“, „10 Jahre“, „R10XX“ → „10Y“; „6M“ → „6M“."""
+    n = str(name).strip().upper().replace(" ", "")
+    m = re.fullmatch(r"R?(\d{1,2})(XX|Y|J|JAHRE?|YEARS?)", n)
+    if m:
+        return f"{int(m.group(1))}Y"
+    m = re.fullmatch(r"(\d{1,2})(M|MO|MONATE?)", n)
+    if m:
+        return f"{int(m.group(1))}M"
+    return None
+
+
+def mof_jgb_csv(text: str) -> pd.DataFrame:
+    """Renditen japanischer Staatsanleihen (Finanzministerium, jgbcme*.csv): Datum × Laufzeit."""
+    zeilen = str(text).splitlines()
+    start = next((i for i, z in enumerate(zeilen) if z.split(",")[0].strip().strip('"').lower() == "date"), None)
+    if start is None:
+        return pd.DataFrame()
+    kopf = [k.strip().strip('"') for k in zeilen[start].split(",")]
+    namen = [_laufzeit_spalte(k) for k in kopf[1:]]
+    daten = {}
+    for z in zeilen[start + 1:]:
+        teile = [t.strip().strip('"') for t in z.split(",")]
+        if len(teile) < 2:
+            continue
+        datum = pd.to_datetime(teile[0].replace("/", "-"), errors="coerce")
+        if pd.isna(datum):
+            continue
+        daten[datum] = {n: _zahl(v) for n, v in zip(namen, teile[1:]) if n}
+    tab = pd.DataFrame.from_dict(daten, orient="index")
+    return tab.sort_index().dropna(how="all") if not tab.empty else tab
+
+
+def boe_csv(text: str, namen: dict) -> pd.DataFrame:
+    """Bank-of-England-Datenbank (CSV): Kopfzeile DATE plus Reihencodes, Datum wie „29 Dec 2026“.
+    namen: Reihencode → Spaltenname (z. B. IUDMNZC → 10Y)."""
+    zeilen = [z for z in str(text).splitlines() if z.strip()]
+    start = next((i for i, z in enumerate(zeilen) if z.upper().startswith("DATE")), None)
+    if start is None:
+        return pd.DataFrame()
+    try:
+        df = pd.read_csv(io.StringIO("\n".join(zeilen[start:])), dtype=str)
+    except (pd.errors.ParserError, ValueError):
+        return pd.DataFrame()
+    df.columns = [c.strip().upper() for c in df.columns]
+    df["DATE"] = pd.to_datetime(df["DATE"], format="mixed", dayfirst=True, errors="coerce")
+    df = df.dropna(subset=["DATE"]).set_index("DATE")
+    tab = pd.DataFrame({namen[c]: df[c].map(_zahl) for c in df.columns if c in namen}, index=df.index)
+    tab.index.name = None
+    return tab.sort_index().dropna(how="all")

@@ -49,6 +49,7 @@ seiten = {
     "Märkte": [
         st.Page("seiten/markt.py", title="Überblick", icon=":material/monitoring:", default=True),
         st.Page("seiten/makro.py", title="Makro", icon=":material/account_balance:"),
+        st.Page("seiten/anleihen_markt.py", title="Anleihen", icon=":material/stacked_line_chart:"),
         st.Page("seiten/nachrichten.py", title="Nachrichten", icon=":material/newspaper:"),
     ],
     "Aktien": [
@@ -63,7 +64,7 @@ seiten = {
     ],
     "Rechner": [
         st.Page("seiten/optionen.py", title="Optionen", icon=":material/functions:"),
-        st.Page("seiten/anleihen.py", title="Anleihen", icon=":material/percent:"),
+        st.Page("seiten/anleihen.py", title="Anleihenrechner", icon=":material/percent:"),
         st.Page("seiten/steuern.py", title="Steuern", icon=":material/receipt_long:"),
     ],
 }

@@ -1,4 +1,4 @@
-"""Seite Anleihen: Kurs, Rendite, Duration und Konvexität einer Anleihe mit festem Kupon."""
+"""Seite Anleihenrechner: Kurs, Rendite, Duration und Konvexität einer Anleihe mit festem Kupon."""
 from __future__ import annotations
 
 import numpy as np
@@ -10,7 +10,7 @@ from bewertung import design as d
 from bewertung.design import FARBEN, zahl
 from terminal import rechner, ui
 
-st.markdown(ui.kopf_html("Anleihen", "Rechne Kurs und Rendite einer Anleihe mit festem Kupon ineinander um und sieh, "
+st.markdown(ui.kopf_html("Anleihenrechner", "Rechne Kurs und Rendite einer Anleihe mit festem Kupon ineinander um und sieh, "
                                      "wie stark der Kurs auf Zinsänderungen reagiert."), unsafe_allow_html=True)
 
 c = st.columns(4)

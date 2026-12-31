@@ -335,6 +335,15 @@ def fred(code: str) -> pd.Series:
         return leere_reihe(code)
 
 
+def fred_mehrere(codes) -> dict:
+    """Mehrere FRED-Reihen parallel laden (Code → Reihe, leere Reihe bei Fehlern)."""
+    codes = list(dict.fromkeys(codes))
+    if not codes:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(6, len(codes))) as ex:
+        return dict(zip(codes, ex.map(fred, codes)))
+
+
 EZB_LAUFZEITEN = ["3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "15Y", "20Y", "30Y"]
 
 
