@@ -49,13 +49,15 @@ seiten = {
     "Märkte": [
         st.Page("seiten/markt.py", title="Überblick", icon=":material/monitoring:", default=True),
         st.Page("seiten/makro.py", title="Makro", icon=":material/account_balance:"),
-        st.Page("seiten/anleihen_markt.py", title="Anleihen", icon=":material/stacked_line_chart:"),
         st.Page("seiten/nachrichten.py", title="Nachrichten", icon=":material/newspaper:"),
     ],
     "Aktien": [
         st.Page("seiten/aktienbewertung.py", title="Deep Research", icon=":material/query_stats:"),
         st.Page("seiten/watchlist.py", title="Watchlist", icon=":material/visibility:"),
         st.Page("seiten/screener.py", title="Screener", icon=":material/filter_alt:"),
+    ],
+    "Anleihen": [
+        st.Page("seiten/anleihen_markt.py", title="Anleihen", icon=":material/stacked_line_chart:"),
     ],
     "Portfolio": [
         st.Page("seiten/depot.py", title="Mein Depot", icon=":material/account_balance_wallet:"),
