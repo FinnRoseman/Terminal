@@ -93,6 +93,20 @@ gap:.6rem;align-items:center;padding:.5rem 0;border-top:1px solid #EDF0F4;font-v
 .tt-z{grid-template-columns:minmax(6rem,1.5fr) minmax(4.6rem,1fr) minmax(4.4rem,1fr) minmax(3.5rem,1fr)}
 .tt-z .y{display:none}
 }
+/* Renditetabellen: 1 Tag und 1 Jahr bleiben, zuerst fallen YTD, Verlauf und 1 Monat weg */
+.zv .tt-z{grid-template-columns:minmax(6.5rem,1.4fr) minmax(4.2rem,.9fr) repeat(4,minmax(3.8rem,.85fr)) minmax(4rem,1fr)}
+@container (max-width:700px){
+.zv .tt-z{grid-template-columns:minmax(6.5rem,1.4fr) minmax(4.2rem,.9fr) repeat(3,minmax(3.8rem,.85fr)) minmax(3.5rem,1fr)}
+.zv .zy{display:none}
+}
+@container (max-width:540px){
+.zv .tt-z{grid-template-columns:minmax(6rem,1.4fr) minmax(4rem,.9fr) repeat(3,minmax(3.6rem,.85fr))}
+.zv .zs{display:none}
+}
+@container (max-width:400px){
+.zv .tt-z{grid-template-columns:minmax(5.5rem,1.4fr) minmax(4rem,.9fr) repeat(2,minmax(3.6rem,.85fr))}
+.zv .zm{display:none}
+}
 
 /* Kennzahl-Kacheln (Makro) */
 .tt-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0;margin:.3rem 0 1.4rem;
@@ -181,12 +195,13 @@ def sparkline(werte: list, breite: int = 100, hoehe: int = 28) -> str:
 
 def kurstabelle_html(titel: str, zeilen: list, wert_titel: str = "Kurs", fuss: str = "",
                      zins_spalten: bool = False, verlauf_titel: str = "3 Monate") -> str:
-    # Welche Spalte bei schmaler Karte zuerst wegfällt: m, dann j, dann y. Bei Renditen ist YTD am entbehrlichsten.
-    km, ky, kj = ("j", "m", "y") if zins_spalten else ("m", "y", "j")
+    # Welche Spalte bei schmaler Karte zuerst wegfällt: m, dann j, dann y. Bei Renditen (Variante zv) fallen YTD,
+    # dann der Verlauf und zuletzt 1 Monat weg; 1 Tag und 1 Jahr bleiben immer stehen.
+    km, ky, kj, ks = ("zm", "zy", "zj", "zs") if zins_spalten else ("m", "y", "j", "")
     kopf = (f'<div class="tt-z kopfzeile"><div>Name</div><div class="r">{esc(wert_titel)}</div><div class="r">{"1 Tag" if zins_spalten else "Heute"}</div>'
             f'<div class="r {km}">1 Monat</div><div class="r {ky}">YTD</div><div class="r {kj}">1 Jahr</div>'
-            f'<div>{esc(verlauf_titel)}</div></div>')
-    teile = [f'<div class="ab tt-gruppe"><div class="gt">{esc(titel)}</div>', kopf]
+            f'<div class="{ks}">{esc(verlauf_titel)}</div></div>')
+    teile = [f'<div class="ab tt-gruppe{" zv" if zins_spalten else ""}"><div class="gt">{esc(titel)}</div>', kopf]
     for z in zeilen:
         teile.append(
             f'<div class="tt-z"><div class="n">{esc(z.name)}<span class="tk">{esc(z.ticker)}</span></div>'
@@ -195,7 +210,7 @@ def kurstabelle_html(titel: str, zeilen: list, wert_titel: str = "Kurs", fuss: s
             f'<div class="r v {km} {richtung(z.monat)}">{aenderung(z.monat, z.art)}</div>'
             f'<div class="r v {ky} {richtung(z.ytd)}">{aenderung(z.ytd, z.art)}</div>'
             f'<div class="r v {kj} {richtung(z.jahr)}">{aenderung(z.jahr, z.art)}</div>'
-            f'<div>{sparkline(z.verlauf)}</div></div>')
+            f'<div class="{ks}">{sparkline(z.verlauf)}</div></div>')
     if fuss:
         teile.append(f'<div class="gf">{esc(fuss)}</div>')
     teile.append("</div>")

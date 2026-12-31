@@ -17,6 +17,17 @@ from terminal import quellen
 from terminal.daten import KOPF, leere_reihe
 
 SDMX_CSV = {**KOPF, "Accept": "application/vnd.sdmx.data+csv;version=1.0.0"}
+
+# Letzter Fehler je Quelle (für die Statuszeile der Seite); wird bei Erfolg gelöscht
+FEHLER: dict = {}
+
+
+def _fehler(quelle: str, e: Exception) -> None:
+    FEHLER[quelle] = f"{type(e).__name__}: {str(e)[:160]}"
+
+
+def _ok(quelle: str) -> None:
+    FEHLER.pop(quelle, None)
 DE_LAUFZEITEN = [1, 2, 3, 5, 7, 10, 15, 20, 30]
 
 
@@ -40,24 +51,30 @@ def _bbk_schluessel(n: int) -> str:
 
 def _sdmx_holen(url: str, params: dict, muster: str) -> pd.DataFrame:
     """SDMX-Abfrage erst als CSV, dann als XML (Standardantwort) versuchen."""
+    gruende = []
     for kopf in (SDMX_CSV, {**KOPF, "Accept": "application/vnd.sdmx.structurespecificdata+xml;version=2.1"}, KOPF):
         try:
             r = requests.get(url, params=params, headers=kopf, timeout=30)
             r.raise_for_status()
-        except requests.RequestException:
+        except requests.RequestException as e:
+            gruende.append(f"{type(e).__name__} {getattr(e.response, 'status_code', '')}".strip())
             continue
         tab = quellen.sdmx_tabelle(r.content.decode("utf-8", errors="ignore"), muster)
         if not tab.empty:
             return tab
-    return pd.DataFrame()
+        gruende.append(f"leer ({r.headers.get('content-type', '?')}, {len(r.content)} Bytes)")
+    raise LookupError(f"{url.split('/')[2]}: " + "; ".join(gruende))
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def _bund_kurve(jahre: int) -> pd.DataFrame:
     start = _start(jahre)
     alle = "D.I.ZAR.ZI.EUR.S1311.B.A604." + "+".join(f"R{n:02d}XX" for n in DE_LAUFZEITEN) + ".R.A.A._Z._Z.A"
-    tab = _sdmx_holen(f"https://api.statistiken.bundesbank.de/rest/data/BBSIS/{alle}",
-                      {"startPeriod": start, "detail": "dataonly"}, r"R(\d{2})XX")
+    try:
+        tab = _sdmx_holen(f"https://api.statistiken.bundesbank.de/rest/data/BBSIS/{alle}",
+                          {"startPeriod": start, "detail": "dataonly"}, r"R(\d{2})XX")
+    except LookupError:
+        tab = pd.DataFrame()
     if tab.shape[1] >= 5:
         tab.columns = [f"{int(c)}Y" for c in tab.columns]
         return _sortiert(tab)
@@ -87,8 +104,11 @@ def _sicher(fn, *args):
 def bund_kurve(jahre: int = 11) -> pd.DataFrame:
     """Renditen deutscher Bundeswertpapiere je Restlaufzeit (1 bis 30 Jahre), Zeilen = Börsentage."""
     try:
-        return _bund_kurve(jahre)
-    except Exception:
+        wert = _bund_kurve(jahre)
+        _ok("Bundesbank")
+        return wert
+    except Exception as e:
+        _fehler("Bundesbank", e)
         return pd.DataFrame()
 
 
@@ -117,8 +137,11 @@ def _japan() -> pd.DataFrame:
 def japan() -> pd.DataFrame:
     """Renditen japanischer Staatsanleihen (1 bis 40 Jahre), Zeilen = Tage."""
     try:
-        return _japan()
-    except Exception:
+        wert = _japan()
+        _ok("Finanzministerium Japan")
+        return wert
+    except Exception as e:
+        _fehler("Finanzministerium Japan", e)
         return pd.DataFrame()
 
 
@@ -146,8 +169,11 @@ def _grossbritannien() -> pd.DataFrame:
 def grossbritannien() -> pd.DataFrame:
     """Renditen britischer Staatsanleihen (Nullkupon, 5/10/20 Jahre), Zeilen = Tage."""
     try:
-        return _grossbritannien()
-    except Exception:
+        wert = _grossbritannien()
+        _ok("Bank of England")
+        return wert
+    except Exception as e:
+        _fehler("Bank of England", e)
         return pd.DataFrame()
 
 
@@ -174,8 +200,11 @@ def _euro_10j() -> pd.DataFrame:
 def euro_10j() -> pd.DataFrame:
     """Rendite zehnjähriger Staatsanleihen je Euroland (Monatsdurchschnitt, Konvergenzkriterium), Spalten = Länder."""
     try:
-        return _euro_10j()
-    except Exception:
+        wert = _euro_10j()
+        _ok("EZB (Langfristzinsen)")
+        return wert
+    except Exception as e:
+        _fehler("EZB (Langfristzinsen)", e)
         return pd.DataFrame()
 
 
@@ -193,8 +222,11 @@ def _estr() -> pd.Series:
 def estr() -> pd.Series:
     """Euro Short-Term Rate (Tagesgeldsatz im Euroraum) in %."""
     try:
-        return _estr()
-    except Exception:
+        wert = _estr()
+        _ok("EZB (€STR)")
+        return wert
+    except Exception as e:
+        _fehler("EZB (€STR)", e)
         return leere_reihe("ESTR")
 
 
@@ -209,17 +241,23 @@ def _leitzinsen(jahre: int) -> pd.DataFrame:
     schluessel = "D." + "+".join(NOTENBANKEN)
     muster = "^(" + "|".join(NOTENBANKEN) + ")$"
     params = {"startPeriod": _start(jahre), "detail": "dataonly"}
+    gruende = []
     for url in (f"https://stats.bis.org/api/v1/data/WS_CBPOL/{schluessel}/all",
+                f"https://stats.bis.org/api/v1/data/WS_CBPOL/{schluessel}",
                 f"https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/{schluessel}"):
-        tab = _sdmx_holen(url, params, muster)
-        if not tab.empty:
-            return tab.ffill()
-    raise LookupError("Keine BIS-Leitzinsen.")
+        try:
+            return _sdmx_holen(url, params, muster).ffill()
+        except LookupError as e:
+            gruende.append(str(e))
+    raise LookupError(" | ".join(gruende))
 
 
 def leitzinsen(jahre: int = 11) -> pd.DataFrame:
     """Leitzinsen der wichtigsten Notenbanken laut BIS (Tageswerte), Spalten = Länderkürzel."""
     try:
-        return _leitzinsen(jahre)
-    except Exception:
+        wert = _leitzinsen(jahre)
+        _ok("BIS (Leitzinsen)")
+        return wert
+    except Exception as e:
+        _fehler("BIS (Leitzinsen)", e)
         return pd.DataFrame()

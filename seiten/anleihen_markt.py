@@ -274,6 +274,33 @@ for spalte_ui, titel, liste in ((c1, "USA (USD)", ETF_USA), (c2, "Euro (EUR, Xet
 
 st.page_link("seiten/anleihen.py", label="Eine einzelne Anleihe durchrechnen: Anleihenrechner",
              icon=":material/calculate:")
+
+
+def stand_text(obj) -> str:
+    index = getattr(obj, "index", None)
+    if obj is None or len(obj) == 0 or not isinstance(index, pd.DatetimeIndex):
+        return ""
+    return f"Stand {index.max():%d.%m.%Y}"
+
+
+with st.expander("Status der Datenquellen"):
+    fred_leer = [c for c, s in fred.items() if len(s) == 0]
+    status = [
+        ("FRED (USA, TIPS, Geldmarkt)", "–" if not fred_leer else f"fehlt: {', '.join(fred_leer)}",
+         stand_text(spalte(us, "10Y"))),
+        ("Deutsche Bundesbank", zinsdaten.FEHLER.get("Bundesbank", ""), stand_text(de)),
+        ("EZB (AAA-Kurve)", "" if len(aaa) else "nicht erreichbar", stand_text(aaa)),
+        ("EZB (Langfristzinsen je Land)", zinsdaten.FEHLER.get("EZB (Langfristzinsen)", ""), stand_text(eu10)),
+        ("EZB (€STR)", zinsdaten.FEHLER.get("EZB (€STR)", ""), stand_text(erg["estr"])),
+        ("Bank of England", zinsdaten.FEHLER.get("Bank of England", ""), stand_text(erg["gb"])),
+        ("Finanzministerium Japan", zinsdaten.FEHLER.get("Finanzministerium Japan", ""), stand_text(jp)),
+        ("BIS (Leitzinsen)", zinsdaten.FEHLER.get("BIS (Leitzinsen)", ""), stand_text(erg["cb"])),
+        ("Yahoo Finance (ETFs)", "" if len(kurse) else "nicht erreichbar", stand_text(kurse)),
+    ]
+    st.markdown(ui.tabelle_html(["Quelle", "Stand", "Hinweis"],
+                                [[(q, ""), (stand or "keine Daten", "" if stand else "minus"),
+                                  ("ok" if stand and hinweis in ("", "–") else hinweis or "keine Daten", "")]
+                                 for q, hinweis, stand in status]), unsafe_allow_html=True)
 st.caption("Quellen: Federal Reserve Bank of St. Louis (FRED, inklusive ICE- und Moody's-Daten), Deutsche Bundesbank, "
            "Europäische Zentralbank, Bank of England, Finanzministerium Japan, Bank für Internationalen "
            "Zahlungsausgleich (BIS); ETF-Kurse von Yahoo Finance, nur für den privaten Gebrauch. Keine Anlageberatung.")
