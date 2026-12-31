@@ -135,8 +135,8 @@ c1, c2 = st.columns(2, gap="medium")
 with c1:
     st.markdown("**Kurve heute, vor einem Monat und vor einem Jahr**")
     if verfuegbar:
-        land = st.segmented_control("Land", verfuegbar, default=verfuegbar[0], key="tt_anm_land",
-                                    label_visibility="collapsed") or verfuegbar[0]
+        land = st.pills("Land", verfuegbar, default=verfuegbar[0], key="tt_anm_land",
+                        label_visibility="collapsed") or verfuegbar[0]
         tab = KURVEN[land]
         stile = {"heute": (am.FARBEN.get(land, FARBEN["ink"]), "solid"), "vor einem Monat": ("#5D6878", "dot"),
                  "vor einem Jahr": (am.VERGLEICH_GRAU, "dash")}
