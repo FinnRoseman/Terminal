@@ -234,11 +234,14 @@ with c1:
     if zeilen:
         st.markdown(ui.tabelle_html(
             ["Notenbank", "Leitzins", "Letzte Änderung", "1 Jahr"],
-            [[(z["name"], ""), (f"{zahl(z['satz'], 2)} %", ""),
+            [[(z["name"], ""),
+              (f"{zahl(z['satz'], 2)} %", "", f"Stand {am.MONATE[z['stand'].month - 1]} {z['stand'].year}"
+               if z["stand"] < pd.Timestamp.today() - pd.Timedelta(days=20) else ""),
               ((bp_text(z["schritt"]) if z["schritt"] is not None else "–"), ui.richtung(z["schritt"]),
                f"{z['seit']:%d.%m.%Y}" if z["seit"] is not None else ""),
               (bp_text(z["jahr"]), ui.richtung(z["jahr"]))] for z in zeilen],
-            fuss="Fed: Obergrenze des Zielbands; EZB: Einlagesatz. Quelle: BIS, Notenbanken."),
+            fuss="Fed: Obergrenze des Zielbands; EZB: Einlagesatz. Quelle: BIS; antwortet sie nicht, direkt die "
+                 "Notenbanken (Japan dann als Monatswert der OECD über FRED)."),
             unsafe_allow_html=True)
     else:
         st.info("Leitzinsen: Daten gerade nicht verfügbar.")

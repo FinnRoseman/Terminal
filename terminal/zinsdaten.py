@@ -49,12 +49,15 @@ def _bbk_schluessel(n: int) -> str:
     return f"D.I.ZAR.ZI.EUR.S1311.B.A604.R{n:02d}XX.R.A.A._Z._Z.A"
 
 
-def _sdmx_holen(url: str, params: dict, muster: str) -> pd.DataFrame:
+SDMX_KOEPFE = (SDMX_CSV, {**KOPF, "Accept": "application/vnd.sdmx.structurespecificdata+xml;version=2.1"}, KOPF)
+
+
+def _sdmx_holen(url: str, params: dict, muster: str, koepfe=SDMX_KOEPFE, zeitlimit: float = 30) -> pd.DataFrame:
     """SDMX-Abfrage erst als CSV, dann als XML (Standardantwort) versuchen."""
     gruende = []
-    for kopf in (SDMX_CSV, {**KOPF, "Accept": "application/vnd.sdmx.structurespecificdata+xml;version=2.1"}, KOPF):
+    for kopf in koepfe:
         try:
-            r = requests.get(url, params=params, headers=kopf, timeout=30)
+            r = requests.get(url, params=params, headers=kopf, timeout=zeitlimit)
             r.raise_for_status()
         except requests.RequestException as e:
             gruende.append(f"{type(e).__name__} {getattr(e.response, 'status_code', '')}".strip())
@@ -151,16 +154,20 @@ def japan() -> pd.DataFrame:
 BOE_REIHEN = {"IUDSNZC": "5Y", "IUDMNZC": "10Y", "IUDLNZC": "20Y"}
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
-def _grossbritannien() -> pd.DataFrame:
-    start = date.today() - timedelta(days=int(365.25 * 11))
+def _boe(codes: dict, jahre: float = 11) -> pd.DataFrame:
+    start = date.today() - timedelta(days=int(365.25 * jahre))
     r = requests.get("https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp",
                      params={"csv.x": "yes", "Datefrom": start.strftime("%d/%b/%Y"), "Dateto": "now",
-                             "SeriesCodes": ",".join(BOE_REIHEN), "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y",
+                             "SeriesCodes": ",".join(codes), "CSVF": "TN", "UsingCodes": "Y", "VPD": "Y",
                              "VFD": "N"},
                      headers={**KOPF, "Accept": "text/csv,*/*"}, timeout=30)
     r.raise_for_status()
-    tab = quellen.boe_csv(r.text, BOE_REIHEN)
+    return quellen.boe_csv(r.text, codes)
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _grossbritannien() -> pd.DataFrame:
+    tab = _boe(BOE_REIHEN)
     if tab.empty:
         raise LookupError("Keine Gilt-Renditen.")
     return _sortiert(tab)
@@ -236,28 +243,64 @@ NOTENBANKEN = {"US": "Fed (USA)", "XM": "EZB (Euroraum)", "GB": "Bank of England
                "IN": "Reserve Bank of India", "BR": "Banco Central do Brasil"}
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
-def _leitzinsen(jahre: int) -> pd.DataFrame:
+def _bis(jahre: int) -> pd.DataFrame:
     schluessel = "D." + "+".join(NOTENBANKEN)
     muster = "^(" + "|".join(NOTENBANKEN) + ")$"
-    params = {"startPeriod": _start(jahre), "detail": "dataonly"}
-    gruende = []
-    for url in (f"https://stats.bis.org/api/v1/data/WS_CBPOL/{schluessel}/all",
-                f"https://stats.bis.org/api/v1/data/WS_CBPOL/{schluessel}",
-                f"https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/{schluessel}"):
-        try:
-            return _sdmx_holen(url, params, muster).ffill()
-        except LookupError as e:
-            gruende.append(str(e))
-    raise LookupError(" | ".join(gruende))
+    return _sdmx_holen(f"https://stats.bis.org/api/v1/data/WS_CBPOL/{schluessel}/all",
+                       {"startPeriod": _start(jahre), "detail": "dataonly"}, muster, koepfe=(SDMX_CSV,), zeitlimit=10)
+
+
+def _snb_leitzins(jahre: int) -> pd.Series:
+    r = requests.get("https://data.snb.ch/api/cube/snbgwdzid/data/csv/en", params={"fromDate": _start(jahre)},
+                     headers=KOPF, timeout=20)
+    r.raise_for_status()
+    return quellen.snb_reihe(r.text, "LZ")
+
+
+def _kanada(jahre: int) -> pd.Series:
+    r = requests.get("https://www.bankofcanada.ca/valet/observations/V39079/json",
+                     params={"start_date": _start(jahre)}, headers=KOPF, timeout=20)
+    r.raise_for_status()
+    return quellen.valet_reihe(r.json(), "V39079")
+
+
+def _direkt(jahre: int) -> dict:
+    """Leitzinsen direkt bei den Notenbanken (bzw. über FRED), falls die BIS nicht antwortet."""
+    from terminal import daten
+    start = pd.Timestamp(_start(jahre))
+    abrufe = {
+        "US": lambda: daten.fred("DFEDTARU"),
+        "XM": lambda: daten.ezb_reihe("FM", "B.U2.EUR.4F.KR.DFR.LEV", jahre),
+        "GB": lambda: _boe({"IUDBEDR": "BANK"}, jahre)["BANK"],
+        "CH": lambda: _snb_leitzins(jahre),
+        "CA": lambda: _kanada(jahre),
+        "JP": lambda: daten.fred("IRSTCB01JPM156N"),  # OECD, Monatswert
+    }
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        ergebnisse = dict(zip(abrufe, pool.map(lambda f: _sicher(f), abrufe.values())))
+    return {k: s[s.index >= start] for k, s in ergebnisse.items() if len(s)}
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _leitzinsen(jahre: int) -> pd.DataFrame:
+    try:
+        bis = _bis(jahre)
+        _ok("BIS (Leitzinsen)")
+    except Exception as e:
+        _fehler("BIS (Leitzinsen)", e)
+        bis = pd.DataFrame()
+    fehlend = [k for k in ("US", "XM", "GB", "CH", "CA", "JP") if k not in bis.columns or bis[k].dropna().empty]
+    direkt = _direkt(jahre) if fehlend else {}
+    tab = pd.concat([bis] + [s.rename(k) for k, s in direkt.items() if k in fehlend], axis=1) if direkt else bis
+    if tab.empty:
+        raise LookupError("Keine Leitzinsen.")
+    return tab.sort_index()
 
 
 def leitzinsen(jahre: int = 11) -> pd.DataFrame:
-    """Leitzinsen der wichtigsten Notenbanken laut BIS (Tageswerte), Spalten = Länderkürzel."""
+    """Leitzinsen der wichtigsten Notenbanken (BIS, sonst direkt bei den Notenbanken), Spalten = Länderkürzel.
+    Lücken bleiben leer (nicht aufgefüllt), damit der Stand jeder Reihe erkennbar bleibt."""
     try:
-        wert = _leitzinsen(jahre)
-        _ok("BIS (Leitzinsen)")
-        return wert
-    except Exception as e:
-        _fehler("BIS (Leitzinsen)", e)
+        return _leitzinsen(jahre)
+    except Exception:
         return pd.DataFrame()

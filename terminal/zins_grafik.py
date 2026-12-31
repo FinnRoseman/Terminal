@@ -62,6 +62,8 @@ def linien(reihen: list, y_titel: str, start: Optional[pd.Timestamp] = None, tre
     if null_linie and alle.min() < 0 < alle.max():
         fig.add_hline(y=0, line=dict(color=FARBEN["muted"], width=1))
     d.stil(fig, hoehe, y_titel=y_titel)
+    if stellen == 0:
+        fig.update_yaxes(tickformat=",d")
     ende = alle.index.max()
     fig.update_layout(showlegend=len(enden) > 1, legend=dict(orientation="h", y=1.13, x=0, font=dict(size=12)),
                       margin=dict(l=8, r=56, t=40 if len(enden) > 1 else 16, b=36),
@@ -131,8 +133,12 @@ def balken(namen: list, werte: list, y_titel: str, farbe: str, vergleich: Option
     spur(werte, farbe, name, [zahl(w, stellen) if w is not None and w == w else "" for w in werte])
     d.stil(fig, hoehe, y_titel="" if horizontal else y_titel, x_titel=y_titel if horizontal else "")
     fig.update_layout(barmode="group", barcornerradius=4, bargap=0.28, bargroupgap=0.08, showlegend=vergleich is not None,
+                      uniformtext=dict(minsize=11, mode="show"),
                       legend=dict(orientation="h", y=1.13, x=0, font=dict(size=12), traceorder="reversed"),
                       margin=dict(l=8, r=40 if horizontal else 16, t=44 if vergleich is not None else 16, b=36))
     if horizontal:
         fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)")
+        fig.update_xaxes(tickformat=",d" if stellen == 0 else None)
+    else:
+        fig.update_yaxes(tickformat=",d" if stellen == 0 else None)
     return fig

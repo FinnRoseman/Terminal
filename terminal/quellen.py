@@ -333,6 +333,29 @@ def mof_jgb_csv(text: str) -> pd.DataFrame:
     return tab.sort_index().dropna(how="all") if not tab.empty else tab
 
 
+def snb_reihe(text: str, code: str) -> pd.Series:
+    """Eine Reihe aus einem SNB-Datenwürfel (CSV mit Semikolon, Spalten Date; D0; Value), z. B. „LZ“ = Leitzins."""
+    werte = {}
+    for z in str(text).splitlines():
+        teile = [x.strip().strip('"') for x in z.split(";")]
+        if len(teile) >= 3 and teile[1] == code:
+            datum, wert = pd.to_datetime(teile[0], errors="coerce"), _zahl(teile[2])
+            if not pd.isna(datum) and wert == wert:
+                werte[datum] = wert
+    return pd.Series(werte, dtype=float).sort_index()
+
+
+def valet_reihe(daten: dict, code: str) -> pd.Series:
+    """Reihe aus der Valet-Schnittstelle der Bank of Canada (JSON: observations → d, code → v)."""
+    werte = {}
+    for beob in (daten or {}).get("observations", []):
+        datum = pd.to_datetime(beob.get("d"), errors="coerce")
+        wert = _zahl((beob.get(code) or {}).get("v"))
+        if not pd.isna(datum) and wert == wert:
+            werte[datum] = wert
+    return pd.Series(werte, dtype=float).sort_index()
+
+
 def boe_csv(text: str, namen: dict) -> pd.DataFrame:
     """Bank-of-England-Datenbank (CSV): Kopfzeile DATE plus Reihencodes, Datum wie „29 Dec 2026“.
     namen: Reihencode → Spaltenname (z. B. IUDMNZC → 10Y)."""

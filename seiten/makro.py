@@ -260,8 +260,8 @@ if fig is None:
 else:
     if len(baa) > 20:
         fig.add_hline(y=float(baa.median()), line=dict(color=FARBEN["muted"], width=1, dash="dot"),
-                      annotation_text=f"Median {zahl(baa.median(), 0)} Bp", annotation_position="top left",
-                      annotation_font=dict(size=12, color=FARBEN["muted"]))
+                      annotation_text=f"Median seit 1986: {zahl(baa.median(), 0)} Bp", annotation_position="top left",
+                      annotation_font=dict(size=12, color=FARBEN["muted"]), annotation_bgcolor="rgba(255,255,255,.85)")
     st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
 st.caption("Graue Flächen: US-Rezessionen laut NBER. Die ICE-BofA-Indizes stellt FRED seit April 2026 nur noch "
            "für die letzten drei Jahre bereit; für den langen Vergleich dient deshalb der Moody's-Aufschlag "

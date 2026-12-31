@@ -89,3 +89,12 @@ def test_beschriftungen_ueberlappen_nicht(monkeypatch):
     zins_grafik = importlib.import_module("terminal.zins_grafik")
     pos = zins_grafik._versetzt([100.0, 102.0, 400.0], 20.0)
     assert pos[1] - pos[0] >= 20 - 1e-9 and pos[2] > pos[1]
+
+
+def test_snb_und_kanada():
+    snb = ('"CubeId";"snbgwdzid"\n\n"Date";"D0";"Value"\n"2026-12-29";"LZ";"0"\n"2026-12-29";"SARON";"-0.04"\n'
+           '"2026-12-30";"LZ";"0.25"\n"2026-12-30";"ENG";\n')
+    s = quellen.snb_reihe(snb, "LZ")
+    assert list(s.values) == [0.0, 0.25]
+    boc = {"observations": [{"d": "2026-12-09", "V39079": {"v": "2.25"}}, {"d": "2026-12-10", "V39079": {"v": "2.50"}}]}
+    assert quellen.valet_reihe(boc, "V39079").iloc[-1] == 2.5
