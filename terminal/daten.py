@@ -149,6 +149,39 @@ def in_euro(ticker: str, period: str = "5d"):
     return (s * kurs).dropna(), waehrung
 
 
+def verlauf_in_euro(tickers, period: str = "1y") -> pd.DataFrame:
+    """Tägliche Schlusskurse in Euro (Spalten = Ticker), dividendenbereinigt. Fremdwährungen zum jeweiligen
+    Tageskurs, Pence-Kurse durch 100. Lädt Kurse und Devisenkurse gesammelt; Ticker ohne Kurse fehlen."""
+    tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if isinstance(t, str) and t.strip()))
+    preise = kurse(tickers, period=period) if tickers else pd.DataFrame()
+    if preise.empty:
+        return pd.DataFrame()
+    i = infos(tickers)
+    waehrung = {t: (i.get(t, {}).get("currency") or "").strip() for t in tickers}
+    basis = {t: CENT.get(w, w.upper()) for t, w in waehrung.items()}
+    paare = sorted({f"{w}EUR=X" for w in basis.values() if w and w != "EUR"})
+    fx = kurse(paare, period=period) if paare else pd.DataFrame()
+    out = {}
+    for t in tickers:
+        if t not in preise or preise[t].dropna().empty:
+            continue
+        s = preise[t].dropna() / (100 if waehrung[t] in CENT else 1)
+        w = basis[t]
+        if w and w != "EUR":
+            sp = f"{w}EUR=X"
+            if sp not in fx or fx[sp].dropna().empty:
+                continue
+            f = fx[sp].dropna()
+            f = f.reindex(f.index.union(s.index)).sort_index().ffill().bfill().reindex(s.index)
+            s = (s * f).dropna()
+        out[t] = s
+    if not out:
+        return pd.DataFrame()
+    tab = pd.DataFrame(out)
+    tab.index = pd.to_datetime(tab.index).normalize()
+    return tab.groupby(level=0).last().sort_index()
+
+
 def letzte_kurse_in_euro(tickers) -> dict:
     """Letzter Kurs je Ticker in Euro: {Ticker: {"kurs", "waehrung", "datum"}}. Fehlt ein Kurs, fehlt der Eintrag.
 

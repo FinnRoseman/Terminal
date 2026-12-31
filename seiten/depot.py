@@ -4,8 +4,10 @@ Klumpenrisiko-Check und Steuerrechner mit einem Klick. Die Käufe werden im Brow
 from __future__ import annotations
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
+from bewertung import design as d
 from bewertung.design import zahl
 from terminal import daten, depot, speicher, ui, zustand
 
@@ -95,6 +97,64 @@ if fremd:
     hinweise.append(f"Kurse in {', '.join(fremd)} sind zum aktuellen Devisenkurs in Euro umgerechnet.")
 if hinweise:
     st.caption(" ".join(hinweise))
+
+# ----------------------------------------------------------------------------
+# Wertentwicklung seit der heutigen Zusammensetzung
+# ----------------------------------------------------------------------------
+seit, letzte_neue = depot.seit_zusammensetzung(zeilen)
+st.markdown('<div class="tt-abschnitt">Wertentwicklung</div>', unsafe_allow_html=True)
+if seit is None:
+    st.info("Für den Chart fehlt bei deinen Käufen das Kaufdatum. Trag es oben ein, dann siehst du hier, wie sich "
+            "dein Depot entwickelt hat.")
+else:
+    stueck = dict(zip(tab["Ticker"], tab["Stück"]))
+    with st.spinner("Lade Kursverlauf …"):
+        preise = daten.verlauf_in_euro(list(stueck), depot.zeitraum_fuer(seit))
+    verlauf = depot.wertverlauf(preise, stueck, seit)
+    kz = depot.verlauf_kennzahlen(verlauf)
+    if not kz:
+        st.info(f"Dein Depot besteht in dieser Form erst seit dem {seit:%d.%m.%Y}. Der Chart erscheint, sobald es "
+                "mindestens zwei Handelstage mit Kursen gibt.")
+    else:
+        vz = "+" if kz["prozent"] >= 0 else "−"
+        st.markdown(ui.kacheln_html([
+            (f"Seit {kz['start']:%d.%m.%Y}", f"{vz}{zahl(abs(kz['prozent']), 1)} %",
+             f"{vz}{eur(abs(kz['euro']))}, Stand {kz['ende']:%d.%m.%Y}"),
+            ("Rendite pro Jahr", f"{'+' if kz['pro_jahr'] >= 0 else '−'}{zahl(abs(kz['pro_jahr']), 1)} %"
+             if kz["pro_jahr"] is not None else "–",
+             "durchschnittlich" if kz["pro_jahr"] is not None else "erst ab einem Jahr Dauer"),
+            ("Größter Rückgang", f"−{zahl(abs(kz['rueckgang']), 1)} %" if kz["rueckgang"] < 0 else "0 %",
+             "vom bisherigen Höchststand"),
+            ("Höchster Wert", eur(kz["hoch"]), f"am {kz['hoch_am']:%d.%m.%Y}"),
+        ]), unsafe_allow_html=True)
+
+        start_wert = float(verlauf.iloc[0])
+        fig = go.Figure()
+        fig.add_hline(y=start_wert, line=dict(color="#A3AEBD", width=1, dash="dot"),
+                      annotation_text=f"Startwert {eur(start_wert)}", annotation_position="bottom left",
+                      annotation_font=dict(size=12, color=d.FARBEN["muted"]))
+        fig.add_trace(go.Scatter(
+            x=verlauf.index, y=verlauf.values, mode="lines", name="Depotwert",
+            line=dict(color="#2F62B5", width=2),
+            customdata=(verlauf / start_wert - 1) * 100,
+            hovertemplate="%{x|%d.%m.%Y}<br>%{y:,.0f} €<br>%{customdata:+.1f} % seit Start<extra></extra>"))
+        fig.add_annotation(x=verlauf.index[-1], y=float(verlauf.iloc[-1]), text=f"{vz}{zahl(abs(kz['prozent']), 1)} %",
+                           showarrow=False, xanchor="left", xshift=6, font=dict(size=12, color=d.FARBEN["text"]))
+        d.stil(fig, 340, y_titel="Euro")
+        fig.update_layout(margin=dict(l=8, r=64, t=16, b=36), hovermode="x",
+                          yaxis=dict(tickformat=",.0f"))
+        st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+
+        ohne_verlauf = [t for t in stueck if t not in preise.columns]
+        ohne_datum = [t for t, ks in je_ticker.items() if not any(k.datum for k in ks)]
+        text = (f"Seit dem {seit:%d.%m.%Y} sind alle heutigen Positionen im Depot (zuletzt kam {letzte_neue} dazu). "
+                "Gezeigt wird der Wert deiner heutigen Stückzahlen in Euro, mit wieder angelegten Ausschüttungen. "
+                "Spätere Nachkäufe zählen dadurch von Anfang an mit, Einzahlungen verzerren den Verlauf also nicht.")
+        if ohne_verlauf:
+            text += f" Ohne Kursverlauf und deshalb nicht enthalten: {', '.join(ohne_verlauf)}."
+        if ohne_datum:
+            text += f" Ohne Kaufdatum (zählt nicht für den Startpunkt): {', '.join(ohne_datum)}."
+        st.caption(text)
 
 # ----------------------------------------------------------------------------
 # Weiter mit dem Depot
