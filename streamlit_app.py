@@ -58,6 +58,7 @@ seiten = {
     ],
     "Anleihen": [
         st.Page("seiten/anleihen_markt.py", title="Anleihen", icon=":material/stacked_line_chart:"),
+        st.Page("seiten/anleihen.py", title="Anleihenrechner", icon=":material/percent:"),
     ],
     "Portfolio": [
         st.Page("seiten/depot.py", title="Mein Depot", icon=":material/account_balance_wallet:"),
@@ -66,7 +67,6 @@ seiten = {
     ],
     "Rechner": [
         st.Page("seiten/optionen.py", title="Optionen", icon=":material/functions:"),
-        st.Page("seiten/anleihen.py", title="Anleihenrechner", icon=":material/percent:"),
         st.Page("seiten/steuern.py", title="Steuern", icon=":material/receipt_long:"),
     ],
 }
