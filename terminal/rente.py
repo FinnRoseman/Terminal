@@ -94,6 +94,10 @@ class Quelle:
         self.kapital_beginn = 0.0
         self.einmal = 0.0
         self.hinweis = ""
+        # Verwendete Annahmen (für den Bericht): Rendite bis Beginn, Rendite in der Entnahme, Rentenfaktor
+        self.rendite_bis: Optional[float] = None
+        self.rendite_nach: Optional[float] = None
+        self.faktor: Optional[float] = None
 
     def erste_zahlung(self) -> float:
         return next((z for z in self.zahlung if z > 0), 0.0)
@@ -188,14 +192,17 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
         q = Quelle(name, "Versicherungen", monate)
         start = _monat(beginn, alter)
         kapital = _ansparen(q, wert, beitrag, rendite, start)
+        if wert > 0 or beitrag > 0:
+            q.rendite_bis = rendite
         q.beginn, q.kapital_beginn = max(beginn, alter), kapital if (wert > 0 or beitrag > 0) else 0.0
         if str(z.get("Auszahlung") or "Rente") == "Kapital" and kapital > 0:
-            _entnehmen(q, kapital, zahl(z.get("Rendite danach"), 2.0) + rendite_plus, start,
-                       max(start, plan_ende), dynamik)
+            q.rendite_nach = zahl(z.get("Rendite danach"), 2.0) + rendite_plus
+            _entnehmen(q, kapital, q.rendite_nach, start, max(start, plan_ende), dynamik)
             q.ende, q.aus_vermoegen = max(beginn, planungsalter), True
             q.hinweis = "Kapital, Entnahme bis zum Planungsalter"
         else:
             aus_kapital = rente_aus_kapital(kapital, faktor) if faktor > 0 else 0.0
+            q.faktor = faktor if faktor > 0 and (wert > 0 or beitrag > 0) else None
             monatlich = max(garantiert, aus_kapital)
             if wert > 0 and faktor <= 0 and garantiert <= 0:
                 q.hinweis = "Rentenfaktor fehlt"
@@ -231,11 +238,12 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
         q = Quelle(name, "Depots", monate)
         beginn = zahl(z.get("Entnahme ab Alter"), rentenbeginn)
         start = _monat(beginn, alter)
-        kapital = _ansparen(q, wert, sparrate, zahl(z.get("Rendite"), 0) + rendite_plus, start)
+        q.rendite_bis = zahl(z.get("Rendite"), 0) + rendite_plus
+        q.rendite_nach = zahl(z.get("Rendite danach"), 2.0) + rendite_plus
+        kapital = _ansparen(q, wert, sparrate, q.rendite_bis, start)
         if kapital <= 0:
             continue
-        _entnehmen(q, kapital, zahl(z.get("Rendite danach"), 2.0) + rendite_plus, start, max(start, plan_ende),
-                   dynamik)
+        _entnehmen(q, kapital, q.rendite_nach, start, max(start, plan_ende), dynamik)
         q.beginn, q.ende, q.kapital_beginn = max(beginn, alter), max(beginn, planungsalter), kapital
         q.aus_vermoegen = True
         quellen.append(q)
@@ -246,8 +254,9 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
         q = Quelle("Altersvorsorgedepot", "Altersvorsorgedepot", monate)
         beginn = zahl(a.get("beginn"), max(65.0, min(70.0, rentenbeginn)))
         start = _monat(beginn, alter)
-        kapital = _ansparen(q, zahl(a.get("wert"), 0), zahl(a.get("beitrag"), 0),
-                            zahl(a.get("rendite"), 0) + rendite_plus, start, zahl(a.get("zulage"), 0))
+        q.rendite_bis = zahl(a.get("rendite"), 0) + rendite_plus
+        kapital = _ansparen(q, zahl(a.get("wert"), 0), zahl(a.get("beitrag"), 0), q.rendite_bis, start,
+                            zahl(a.get("zulage"), 0))
         einmal = kapital * min(AVD_EINMAL_MAX, max(0.0, zahl(a.get("einmal"), 0))) / 100
         rest = kapital - einmal
         q.beginn, q.kapital_beginn, q.einmal = max(beginn, alter), kapital, einmal
@@ -255,13 +264,14 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
             pass
         elif a.get("form") == "Lebenslange Rente":
             faktor = zahl(a.get("rentenfaktor"), 0)
+            q.faktor = faktor if faktor > 0 else None
             _rente(q, start, rente_aus_kapital(rest, faktor), 0.0)
             q.lebenslang = faktor > 0
             q.hinweis = "lebenslange Rente" if faktor > 0 else "Rentenfaktor fehlt"
         else:
             ende_alter = max(AVD_MINDESTALTER_PLAN, planungsalter)
-            _entnehmen(q, rest, zahl(a.get("rendite_danach"), 2.0) + rendite_plus, start,
-                       max(start, _monat(ende_alter, alter)), dynamik)
+            q.rendite_nach = zahl(a.get("rendite_danach"), 2.0) + rendite_plus
+            _entnehmen(q, rest, q.rendite_nach, start, max(start, _monat(ende_alter, alter)), dynamik)
             q.ende, q.aus_vermoegen = ende_alter, True
             q.hinweis = f"Auszahlplan bis {int(ende_alter)}" + (" (gesetzliches Minimum 85)"
                                                               if planungsalter < AVD_MINDESTALTER_PLAN else "")

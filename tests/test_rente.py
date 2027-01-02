@@ -63,6 +63,10 @@ def test_gesamtrechnung():
     assert ein.at[67, "Altersvorsorgedepot"] == pytest.approx(avd.kapital_beginn * 0.7 / (23 * 12))
     s = rente.summe_bei(erg, 67)
     assert s["gesamt"] == pytest.approx(s["laufend"] + s["vermoegen"])
+    q = {x.name: x for x in erg["quellen"]}
+    assert (q["Fonds"].rendite_bis, q["Fonds"].faktor, q["Fonds"].rendite_nach) == (3.0, 28, None)
+    assert q["ETF"].rendite_nach == 0 and q["Klassik"].rendite_bis is None
+    assert q["Kapital-LV"].rendite_nach == 0 and q["Altersvorsorgedepot"].rendite_nach == 0
     assert s["vermoegen"] == pytest.approx(ein.at[67, "ETF"] + ein.at[67, "Kapital-LV"] + ein.at[67, "Altersvorsorgedepot"])
 
 

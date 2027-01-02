@@ -451,8 +451,17 @@ def pdf_erstellen(b: dict) -> bytes:
                                   ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                   ("LINEBELOW", (0, 0), (-1, -2), 0.4, GITTER)]))
     methode = " ".join(b["methode"])
-    teile.append(KeepTogether([Paragraph("Annahmen und Rechenweg", s["h2"]), annahmen, Spacer(1, 7),
-                               Paragraph(methode, s["klein"])]))
+    block = [Paragraph("Annahmen und Rechenweg", s["h2"]), annahmen]
+    if b.get("renditen"):  # Renditen direkt bei den übrigen Annahmen, damit alles auf einen Blick zu sehen ist
+        block += [Spacer(1, 10), Paragraph("Renditeannahmen", ParagraphStyle("h3", parent=s["h2"], fontSize=10.5,
+                                                                            leading=13, spaceBefore=0)),
+                  _tabelle(["Quelle", "Rendite bis Beginn (p. a.)", "Danach"], b["renditen"],
+                           [BREITE * f for f in (0.4, 0.22, 0.38)], {1}, s),
+                  Spacer(1, 4),
+                  Paragraph("Renditen pro Jahr nach Kosten, vor Steuern. „Verrentet“: Das Kapital wird zu Beginn "
+                            "zur lebenslangen Rente, eine Rendite danach spielt dann keine Rolle.", s["klein"])]
+    teile.append(KeepTogether(block))
+    teile += [Spacer(1, 10), Paragraph(methode, s["klein"])]
 
     class Leinwand(_Leinwand):
         fuss = b.get("fuss", "")

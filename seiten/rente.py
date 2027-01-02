@@ -417,6 +417,24 @@ with st.expander("So rechnet der Rentenrechner"):
 # ----------------------------------------------------------------------------
 # PDF zum Herunterladen (oben im Ergebnis eingeblendet)
 # ----------------------------------------------------------------------------
+def prozent(x) -> str:
+    return f"{zahl(x, 1)} %"
+
+
+renditen_zeilen = []
+for q in sorted(quellen, key=lambda q: (rente.KATEGORIEN.index(q.kategorie), q.beginn or 0)):
+    if q.rendite_bis is None and q.rendite_nach is None and q.faktor is None:
+        continue
+    if q.rendite_nach is not None:
+        danach = f"{prozent(q.rendite_nach)} in der Entnahme"
+    elif q.faktor is not None:
+        faktor_text = f"{q.faktor:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+        danach = f"verrentet, Rentenfaktor {faktor_text}"
+    else:
+        danach = "–"
+    renditen_zeilen.append([[q.name, q.kategorie], prozent(q.rendite_bis) if q.rendite_bis is not None else "–",
+                            danach])
+
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember"]
 
@@ -469,6 +487,7 @@ with pdf_platz:
             ("Steuern und Krankenkasse", f"pauschal {zahl(abzug, 0)} % abgezogen" if abzug > 0 else "nicht abgezogen"),
             ("Darstellung", anzeige),
         ],
+        "renditen": renditen_zeilen,
         "methode": METHODE,
         "fuss": "Modellrechnung mit den eingegebenen Annahmen, keine Renten- oder Anlageberatung.",
     }
@@ -479,6 +498,6 @@ with pdf_platz:
                              file_name=f"Rentenübersicht {sauber + ' ' if sauber else ''}{heute:%Y-%m-%d}.pdf",
                              icon=":material/picture_as_pdf:", type="primary", key="tb_re_pdf",
                              use_container_width=True)
-        c[2].caption("Kennzahlen, Grafiken, alle Quellen und die Annahmen auf zwei Seiten A4.")
+        c[2].caption("Kennzahlen, Grafiken, alle Quellen, Renditeannahmen und Rechenweg auf A4.")
     except Exception as fehler:  # Das PDF darf die Seite nie blockieren
         c[1].caption(f"PDF gerade nicht möglich ({type(fehler).__name__}).")
