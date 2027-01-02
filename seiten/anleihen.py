@@ -55,7 +55,7 @@ with links:
     fig.add_trace(go.Scatter(x=[rendite * 100], y=[erg.kurs], mode="markers", showlegend=False, hoverinfo="skip",
                              marker=dict(color=FARBEN["brass"], size=11, symbol="diamond", line=dict(color="white", width=2))))
     d.stil(fig, 360, x_titel="Rendite in %", y_titel="Kurs in % vom Nennwert")
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.12, x=0))
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
     st.markdown("**Kurs in Abhängigkeit von der Rendite**")
     st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
 with rechts:

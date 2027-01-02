@@ -68,7 +68,7 @@ with rechner_tab:
     fig.add_vline(x=S, line_color=FARBEN["methode"], line_width=1, line_dash="dot", annotation_text=f"Kurs {zahl(S)}",
                   annotation_position="top")
     d.stil(fig, 380, x_titel="Kurs des Basiswerts", y_titel="Gewinn oder Verlust je Option")
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.1, x=0))
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
     st.markdown(f"**Gewinn- und Verlustprofil: {richtung} eines {art}s zum Preis von {zahl(erg.preis, 2)}**")
     st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
 

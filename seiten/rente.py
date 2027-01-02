@@ -298,7 +298,7 @@ if plan < rente.MAX_ALTER:
                        showarrow=False, xanchor="left", xshift=4, font=dict(size=12, color=d.FARBEN["muted"]))
 d.stil(fig, 380, x_titel="Alter", y_titel="€ pro Monat")
 fig.update_layout(barmode="stack", bargap=0.18, showlegend=True, hovermode="x unified",
-                  legend=dict(orientation="h", y=1.12, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=40),
+                  legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=40),
                   yaxis=dict(tickformat=",.0f"), xaxis=dict(dtick=5))
 zeigen(fig)
 
@@ -320,7 +320,7 @@ with c1:
                          hovertemplate="%{y:,.0f} €<extra>aus Vermögen</extra>"))
     d.stil(fig, 330, y_titel="€ pro Monat")
     fig.update_layout(barmode="stack", bargap=0.35, showlegend=True, barcornerradius=4,
-                      legend=dict(orientation="h", y=1.14, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=36),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=36),
                       yaxis=dict(tickformat=",.0f"))
     zeigen(fig)
 with c2:
@@ -336,7 +336,7 @@ with c2:
     if beginn > alter:
         fig.add_vline(x=beginn, line=dict(color=d.FARBEN["muted"], width=1, dash="dot"))
     d.stil(fig, 330, x_titel="Alter", y_titel="€")
-    fig.update_layout(showlegend=True, hovermode="x unified", legend=dict(orientation="h", y=1.14, x=0,
+    fig.update_layout(showlegend=True, hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0,
                                                                          font=dict(size=12)),
                       margin=dict(l=8, r=16, t=48, b=40), yaxis=dict(tickformat=",.0f"))
     zeigen(fig)

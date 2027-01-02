@@ -65,7 +65,7 @@ def linien(reihen: list, y_titel: str, start: Optional[pd.Timestamp] = None, tre
     if stellen == 0:
         fig.update_yaxes(tickformat=",d")
     ende = alle.index.max()
-    fig.update_layout(showlegend=len(enden) > 1, legend=dict(orientation="h", y=1.13, x=0, font=dict(size=12)),
+    fig.update_layout(showlegend=len(enden) > 1, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
                       margin=dict(l=8, r=56, t=40 if len(enden) > 1 else 16, b=36),
                       xaxis=dict(range=[start or alle.index.min(), ende + (ende - (start or alle.index.min())) * 0.03]),
                       hovermode="x unified" if len(enden) > 1 else "closest")
@@ -105,7 +105,7 @@ def kurven(kurven_liste: list, hoehe: int = 340):
         return None
     d.stil(fig, hoehe, x_titel="Restlaufzeit in Jahren", y_titel="Rendite in %")
     ticks = [t for t in (0.25, 0.5, 1, 2, 5, 10, 20, 30, 40) if t <= max_jahre]
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.14, x=0, font=dict(size=12)),
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
                       margin=dict(l=8, r=24, t=44, b=44),
                       xaxis=dict(type="log", tickvals=ticks,
                                  ticktext=[{0.25: "3M", 0.5: "6M"}.get(t, str(t)) for t in ticks]))
@@ -134,7 +134,7 @@ def balken(namen: list, werte: list, y_titel: str, farbe: str, vergleich: Option
     d.stil(fig, hoehe, y_titel="" if horizontal else y_titel, x_titel=y_titel if horizontal else "")
     fig.update_layout(barmode="group", barcornerradius=4, bargap=0.28, bargroupgap=0.08, showlegend=vergleich is not None,
                       uniformtext=dict(minsize=11, mode="show"),
-                      legend=dict(orientation="h", y=1.13, x=0, font=dict(size=12), traceorder="reversed"),
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12), traceorder="reversed"),
                       margin=dict(l=8, r=40 if horizontal else 16, t=44 if vergleich is not None else 16, b=36))
     if horizontal:
         fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)")

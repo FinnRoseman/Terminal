@@ -110,7 +110,7 @@ def vergleich(titel: str, reihen: list, y_titel: str, jahre: int = 10, treppe: b
         st.info(f"{titel}: Daten gerade nicht verfügbar.")
         return
     d.stil(fig, 330, y_titel=y_titel)
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.12, x=0, font=dict(size=12)),
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
                       margin=dict(l=8, r=110, t=40, b=36),
                       xaxis=dict(range=[start, pd.Timestamp.today() + pd.DateOffset(months=2)]))
     st.markdown(f"**{titel}**")
@@ -150,7 +150,7 @@ def kurve_zeichnen(titel: str, punkte_heute: list, punkte_vorjahr: list, datum_h
                                  line=dict(color=farbe, width=2.2, dash=strich), marker=dict(size=7, color=farbe),
                                  hovertemplate="%{x:.2g} Jahre: %{y:.2f} %<extra>" + name + "</extra>"))
     d.stil(fig, 330, x_titel="Restlaufzeit in Jahren", y_titel="Rendite in %")
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.12, x=0, font=dict(size=12)),
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)),
                       xaxis=dict(type="log", tickvals=[0.25, 0.5, 1, 2, 5, 10, 20, 30],
                                  ticktext=["3M", "6M", "1", "2", "5", "10", "20", "30"]))
     st.markdown(f"**{titel}**")
