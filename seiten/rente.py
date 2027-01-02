@@ -309,23 +309,19 @@ with c1:
     tab = rente.vergleich_planungsalter(eingaben, vergleich, ab)
     lauf = [wert_bei(v, ab) for v in tab["laufend"]]
     verm = [wert_bei(v, ab) for v in tab["vermoegen"]]
-    namen = [f"bis {p}" for p in tab.index]
+    namen = [f"<b>bis {p} (gewählt)</b>" if p == plan else f"bis {p}" for p in tab.index]
     fig = go.Figure()
     fig.add_trace(go.Bar(x=namen, y=lauf, name="Renten und Mieten", marker=dict(color=LAUFEND),
-                         hovertemplate="%{x}: %{y:,.0f} €<extra>Renten und Mieten</extra>"))
+                         hovertemplate="%{y:,.0f} €<extra>Renten und Mieten</extra>"))
     fig.add_trace(go.Bar(x=namen, y=verm, name="aus Vermögen", marker=dict(color=VERMOEGEN),
                          marker_line=dict(color="#fff", width=1),
                          text=[eur(a + b) for a, b in zip(lauf, verm)], textposition="outside", cliponaxis=False,
                          textfont=dict(size=12, color=d.FARBEN["text"]),
-                         hovertemplate="%{x}: %{y:,.0f} €<extra>aus Vermögen</extra>"))
+                         hovertemplate="%{y:,.0f} €<extra>aus Vermögen</extra>"))
     d.stil(fig, 330, y_titel="€ pro Monat")
     fig.update_layout(barmode="stack", bargap=0.35, showlegend=True, barcornerradius=4,
                       legend=dict(orientation="h", y=1.14, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=36),
                       yaxis=dict(tickformat=",.0f"))
-    if plan in tab.index:
-        i = list(tab.index).index(plan)
-        fig.add_annotation(x=namen[i], y=0, yshift=-30, text="gewählt", showarrow=False,
-                           font=dict(size=11, color=d.FARBEN["muted"]))
     zeigen(fig)
 with c2:
     st.markdown("**Vermögen im Zeitverlauf**" + (" (heutige Kaufkraft)" if real else ""))
