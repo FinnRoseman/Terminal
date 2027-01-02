@@ -294,12 +294,15 @@ fig.add_trace(go.Scatter(x=kat.index, y=gesamt, mode="markers", marker=dict(size
                          showlegend=False, hovertemplate="Gesamt: %{y:,.0f} €<extra></extra>"))
 if plan < rente.MAX_ALTER:
     fig.add_vline(x=plan - 0.5, line=dict(color=d.FARBEN["muted"], width=1, dash="dot"))
+    rechts = plan < (kat.index[0] + rente.MAX_ALTER) / 2  # Beschriftung auf die Seite mit mehr Platz
     fig.add_annotation(x=plan - 0.5, y=float(gesamt.max()) * 1.04, text=f"Vermögen aufgebraucht ({plan})",
-                       showarrow=False, xanchor="left", xshift=4, font=dict(size=12, color=d.FARBEN["muted"]))
+                       showarrow=False, xanchor="left" if rechts else "right", xshift=4 if rechts else -4,
+                       font=dict(size=12, color=d.FARBEN["muted"]))
 d.stil(fig, 380, x_titel="Alter", y_titel="€ pro Monat")
 fig.update_layout(barmode="stack", bargap=0.18, showlegend=True, hovermode="x unified",
                   legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=12)), margin=dict(l=8, r=16, t=48, b=40),
-                  yaxis=dict(tickformat=",.0f"), xaxis=dict(dtick=5))
+                  yaxis=dict(tickformat=",.0f"),
+                  xaxis=dict(dtick=5, range=[kat.index[0] - 0.6, rente.MAX_ALTER + 0.6]))
 zeigen(fig)
 
 c1, c2 = st.columns(2, gap="medium")
