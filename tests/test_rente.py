@@ -24,6 +24,7 @@ def beispiel(**aenderung):
          "gesetzlich": {"betrag": 1500, "anpassung": 2.0, "beginn": 67},
          "versicherungen": [
              {"Name": "Klassik", "Auszahlung": "Rente", "Ab Alter": 67, "Rente garantiert": 200},
+             {"Name": "Wachsend", "Auszahlung": "Rente", "Ab Alter": 67, "Rente garantiert": 200, "Zuwachs": 20},
              {"Name": "Fonds", "Auszahlung": "Rente", "Ab Alter": 67, "Rente garantiert": 50, "Wert heute": 50_000,
               "Beitrag": 100, "Rendite": 3.0, "Rentenfaktor": 28},
              {"Name": "Kapital-LV", "Auszahlung": "Kapital", "Ab Alter": 65, "Wert heute": 30_000, "Rendite": 0,
@@ -41,11 +42,12 @@ def beispiel(**aenderung):
 def test_gesamtrechnung():
     erg = rente.berechnen(beispiel(), planungsalter=90)
     namen = [q.name for q in erg["quellen"]]
-    assert "leer" not in namen and len(namen) == 8
+    assert "leer" not in namen and len(namen) == 9
     ein = erg["einkommen"]
     assert ein.at[67, "Gesetzliche Rente"] == pytest.approx(1500 * 1.02 ** 7)
     assert ein.at[66, "Gesetzliche Rente"] == 0
     assert ein.at[67, "Klassik"] == pytest.approx(200)
+    assert ein.at[67, "Wachsend"] == pytest.approx(200 + 7 * 20) and ein.at[90, "Wachsend"] == pytest.approx(340)
     fonds = next(q for q in erg["quellen"] if q.name == "Fonds")
     assert fonds.kapital_beginn == pytest.approx(rente.endwert(50_000, 100, 3.0, 84))
     assert ein.at[67, "Fonds"] == pytest.approx(fonds.kapital_beginn / 10_000 * 28)

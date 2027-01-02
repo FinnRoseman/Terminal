@@ -27,7 +27,7 @@ AVD_MINDESTALTER_PLAN = 85
 AVD_EINMAL_MAX = 30.0
 AVD_BEGINN = (65, 70)  # Beginn der Auszahlung laut Gesetz frühestens mit 65, spätestens mit 70
 
-VERS_SPALTEN = ["Name", "Auszahlung", "Ab Alter", "Rente garantiert", "Wert heute", "Beitrag", "Rendite",
+VERS_SPALTEN = ["Name", "Auszahlung", "Ab Alter", "Rente garantiert", "Zuwachs", "Wert heute", "Beitrag", "Rendite",
                 "Rentenfaktor", "Steigerung", "Rendite danach"]
 DEPOT_SPALTEN = ["Name", "Wert heute", "Sparrate", "Rendite", "Entnahme ab Alter", "Rendite danach"]
 MIET_SPALTEN = ["Objekt", "Miete", "Steigerung", "Bis Alter"]
@@ -174,7 +174,12 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
     for i, z in enumerate(e.get("versicherungen") or []):
         name = str(z.get("Name") or "").strip() or f"Versicherung {i + 1}"
         beginn = zahl(z.get("Ab Alter"), rentenbeginn)
+        # Garantierte Rente laut letzter Standmitteilung; steigt sie jedes Jahr um einen festen Betrag (weil weiter
+        # Beiträge fließen), wird sie bis zum Beginn linear fortgeschrieben
+        zuwachs = max(0.0, zahl(z.get("Zuwachs"), 0))
         garantiert = zahl(z.get("Rente garantiert"), 0)
+        if garantiert > 0:
+            garantiert += zuwachs * max(0.0, beginn - alter)
         wert, beitrag = zahl(z.get("Wert heute"), 0), zahl(z.get("Beitrag"), 0)
         rendite = zahl(z.get("Rendite"), 0) + rendite_plus
         faktor = zahl(z.get("Rentenfaktor"), 0)
@@ -197,7 +202,8 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
             elif aus_kapital > garantiert > 0:
                 q.hinweis = "über der Garantie (Rentenfaktor)"
             elif garantiert > 0:
-                q.hinweis = "garantierte Rente"
+                q.hinweis = "garantierte Rente" + (f", bis Beginn +{zuwachs:.0f} € pro Jahr" if zuwachs > 0 and
+                                                   beginn > alter else "")
             _rente(q, start, monatlich, zahl(z.get("Steigerung"), 0))
             q.lebenslang = monatlich > 0
         quellen.append(q)

@@ -144,7 +144,8 @@ with reiter[0]:
 
 with reiter[1]:
     st.caption("Eine Zeile je Vertrag, auch Betriebsrenten oder eine Witwenrente. Klassische Verträge: nur die "
-               "garantierte Rente eintragen. Fondsgebundene: Wert heute, Beitrag, eine vorsichtige Rendite nach "
+               "garantierte Rente eintragen; steigt sie jedes Jahr um einen festen Betrag, diesen unter „Zuwachs“. "
+               "Fondsgebundene: Wert heute, Beitrag, eine vorsichtige Rendite nach "
                "Kosten und den Rentenfaktor aus der Standmitteilung; die garantierte Rente gilt dann als "
                "Untergrenze. Bei „Kapital“ wird der Betrag ausgezahlt und bis zum Planungsalter entnommen.")
     versicherungen = editor("rente_versicherungen", {
@@ -154,6 +155,9 @@ with reiter[1]:
                                                             "zum Planungsalter entnommen wird."),
         "Ab Alter": alter_spalte("Ab Alter", "Beginn der Auszahlung"),
         "Rente garantiert": euro_spalte("Rente garantiert (€/Monat)", "Garantierte Monatsrente laut Vertrag"),
+        "Zuwachs": euro_spalte("Zuwachs bis Beginn (€ pro Jahr)", "Um wie viel Euro die garantierte Monatsrente jedes "
+                                                                   "Jahr bis zum Beginn steigt, z. B. laut den letzten "
+                                                                   "Standmitteilungen, weil weiter Beiträge fließen"),
         "Wert heute": euro_spalte("Wert heute (€)", "Vertragsguthaben bzw. Fondsguthaben laut Standmitteilung"),
         "Beitrag": euro_spalte("Beitrag (€/Monat)", "Monatlicher Beitrag bis zum Beginn"),
         "Rendite": prozent_spalte("Rendite bis Beginn (% p. a.)", "Erwartete Rendite pro Jahr nach Kosten, nicht die Summe über alle Jahre; lieber vorsichtig"),
