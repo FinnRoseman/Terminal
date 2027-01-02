@@ -18,9 +18,12 @@ import os
 from datetime import date, datetime
 
 SCHLUESSEL = "finanzterminal.v1"
-LISTEN = ("watchlist", "steuer_kaeufe", "depot_kaeufe")  # Session-State-Einträge, die als Ganzes gespeichert werden
-PRAEFIXE = ("tt_st_", "tt_kr_")  # Eingabefelder: Steuer-Einstellungen, ETF-Zuordnung im Klumpenrisiko-Check
-ZURUECKSETZEN = {"steuer_kaeufe": ("te_kaeufe_start", "te_kaeufe"), "depot_kaeufe": ("te_depot_start", "te_depot")}  # abhängige Einträge neu aufbauen
+LISTEN = ("watchlist", "steuer_kaeufe", "depot_kaeufe", "rente_versicherungen", "rente_mieten", "rente_depots")  # Session-State-Einträge, die als Ganzes gespeichert werden
+PRAEFIXE = ("tt_st_", "tt_kr_", "tt_re_")  # Eingabefelder: Steuern, ETF-Zuordnung im Klumpenrisiko-Check, Rente
+ZURUECKSETZEN = {"steuer_kaeufe": ("te_kaeufe_start", "te_kaeufe"), "depot_kaeufe": ("te_depot_start", "te_depot"),
+                 "rente_versicherungen": ("te_re_vers_start", "te_re_vers"),
+                 "rente_mieten": ("te_re_miete_start", "te_re_miete"),
+                 "rente_depots": ("te_re_depot_start", "te_re_depot")}  # abhängige Einträge neu aufbauen
 
 GELADEN = "_speicher_geladen"
 AUS = "_speicher_aus"

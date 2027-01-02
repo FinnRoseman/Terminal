@@ -68,6 +68,7 @@ seiten = {
     "Rechner": [
         st.Page("seiten/optionen.py", title="Optionen", icon=":material/functions:"),
         st.Page("seiten/steuern.py", title="Steuern", icon=":material/receipt_long:"),
+        st.Page("seiten/rente.py", title="Rentenrechner", icon=":material/elderly:"),
     ],
 }
 seite = st.navigation(seiten, position="top")
