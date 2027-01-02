@@ -156,13 +156,13 @@ with reiter[1]:
         "Rente garantiert": euro_spalte("Rente garantiert (€/Monat)", "Garantierte Monatsrente laut Vertrag"),
         "Wert heute": euro_spalte("Wert heute (€)", "Vertragsguthaben bzw. Fondsguthaben laut Standmitteilung"),
         "Beitrag": euro_spalte("Beitrag (€/Monat)", "Monatlicher Beitrag bis zum Beginn"),
-        "Rendite": prozent_spalte("Rendite bis Beginn", "Erwartete Rendite nach Kosten, lieber vorsichtig"),
+        "Rendite": prozent_spalte("Rendite bis Beginn (% p. a.)", "Erwartete Rendite pro Jahr nach Kosten, nicht die Summe über alle Jahre; lieber vorsichtig"),
         "Rentenfaktor": st.column_config.NumberColumn("Rentenfaktor", min_value=0.0, format="%.2f",
                                                       help="Monatsrente in Euro je 10.000 € Kapital, steht in der "
                                                            "Standmitteilung (oft garantiert)"),
-        "Steigerung": prozent_spalte("Steigerung der Rente", "Jährliche Erhöhung der Rente, z. B. aus "
+        "Steigerung": prozent_spalte("Steigerung der Rente (% p. a.)", "Jährliche Erhöhung der Rente, z. B. aus "
                                                              "Überschüssen; ohne Angabe 0 %"),
-        "Rendite danach": prozent_spalte("Rendite danach", "Nur bei Kapital: Rendite während der Entnahme"),
+        "Rendite danach": prozent_spalte("Rendite danach (% p. a.)", "Nur bei Kapital: Rendite pro Jahr während der Entnahme"),
     }, text=("Name", "Auszahlung"))
 
 with reiter[2]:
@@ -171,7 +171,7 @@ with reiter[2]:
     mieten = editor("rente_mieten", {
         "Objekt": st.column_config.TextColumn("Objekt", max_chars=40),
         "Miete": euro_spalte("Miete netto (€/Monat)", "Was nach allen Kosten übrig bleibt"),
-        "Steigerung": prozent_spalte("Steigerung", "Jährliche Mieterhöhung"),
+        "Steigerung": prozent_spalte("Steigerung (% p. a.)", "Mieterhöhung pro Jahr"),
         "Bis Alter": alter_spalte("Bis Alter", "Zum Beispiel, wenn ein Verkauf geplant ist"),
     }, text=("Objekt",))
 
@@ -183,9 +183,9 @@ with reiter[3]:
         "Name": st.column_config.TextColumn("Depot", max_chars=40),
         "Wert heute": euro_spalte("Wert heute (€)", "Aktueller Depotwert"),
         "Sparrate": euro_spalte("Sparrate (€/Monat)", "Monatliche Sparrate bis zur Entnahme"),
-        "Rendite": prozent_spalte("Rendite bis Entnahme", "Erwartete Rendite pro Jahr, lieber vorsichtig"),
+        "Rendite": prozent_spalte("Rendite bis Entnahme (% p. a.)", "Erwartete Rendite pro Jahr nach Kosten, nicht die Summe über alle Jahre; lieber vorsichtig"),
         "Entnahme ab Alter": alter_spalte("Entnahme ab Alter", "Ohne Angabe: ab Rentenbeginn"),
-        "Rendite danach": prozent_spalte("Rendite in der Entnahme", "Oft niedriger, weil vorsichtiger angelegt; "
+        "Rendite danach": prozent_spalte("Rendite in der Entnahme (% p. a.)", "Pro Jahr; oft niedriger, weil vorsichtiger angelegt; "
                                                                     "ohne Angabe 2 %"),
     }, text=("Name",))
 
