@@ -201,6 +201,8 @@ def berechnen(e: dict, planungsalter: float, rendite_plus: float = 0.0) -> dict:
                 q.hinweis = "Rentenfaktor fehlt"
             elif aus_kapital > garantiert > 0:
                 q.hinweis = "über der Garantie (Rentenfaktor)"
+            elif aus_kapital > 0:
+                q.hinweis = "aus Kapital × Rentenfaktor"
             elif garantiert > 0:
                 q.hinweis = "garantierte Rente" + (f", bis Beginn +{zuwachs:.0f} € pro Jahr" if zuwachs > 0 and
                                                    beginn > alter else "")

@@ -423,6 +423,8 @@ def pdf_erstellen(b: dict) -> bytes:
     teile.append(Spacer(1, 18))
     teile.append(StapelFlaeche(BREITE, 166, "Vermögen im Zeitverlauf", w["alter"], w["serien"], marke=w.get("marke"),
                                marke_text=w.get("marke_text", ""), untertitel=w.get("untertitel", "")))
+    if w.get("hinweis"):
+        teile += [Spacer(1, 4), Paragraph(w["hinweis"], s["klein"])]
     teile.append(Spacer(1, 12))
     teile.append(KeepTogether([
         Paragraph("Alle Quellen im Überblick", s["h2"]),

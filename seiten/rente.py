@@ -259,6 +259,8 @@ def wert_bei(betrag: float, bei_alter: float, abziehen: bool = True) -> float:
     return betrag / f * (netto if abziehen else 1)
 
 
+VERRENTET = ("Versicherungen, die als Rente ausgezahlt werden, zählen nur bis zu ihrem Beginn zum Vermögen. Danach "
+             "steckt das Kapital in der lebenslangen Rente und zählt beim Einkommen nach Alter mit.")
 ein = darstellen(erg["einkommen"])
 ver = darstellen(erg["vermoegen"], abziehen=False)
 art_text = ("in heutiger Kaufkraft" if real else "in Euro des jeweiligen Jahres") + \
@@ -267,7 +269,11 @@ art_text = ("in heutiger Kaufkraft" if real else "in Euro des jeweiligen Jahres"
 ab = int(max(beginn, alter))  # Bei schon laufender Rente zählt das heutige Alter
 s0 = rente.summe_bei(erg, ab)
 nach_plan = rente.summe_bei(erg, plan)
+# Kapital zu Beginn der Auszahlungen: was entnommen wird (Depots, Kapital, Auszahlpläne) und was in eine lebenslange
+# Rente übergeht (fondsgebundene Versicherungen, Leibrente aus dem Altersvorsorgedepot)
 vermoegen_beginn = sum(wert_bei(q.kapital_beginn, q.beginn or beginn, False) for q in quellen if q.aus_vermoegen)
+kapital_rente = sum(wert_bei(q.kapital_beginn, q.beginn or beginn, False) for q in quellen
+                    if not q.aus_vermoegen and q.kapital_beginn > 0)
 einmal = sum(wert_bei(q.einmal, q.beginn or beginn, False) for q in quellen if q.einmal > 0)
 
 st.markdown('<div class="tt-abschnitt">Ergebnis</div>', unsafe_allow_html=True)
@@ -278,8 +284,9 @@ kpis = [
     ("davon aus Vermögen", eur(wert_bei(s0["vermoegen"], ab)), f"Entnahmen, die bis {plan} reichen"),
     (f"Ab {plan} noch", eur(wert_bei(nach_plan["gesamt"], plan)),
      "wenn das Vermögen aufgebraucht ist" + ("" if real else ", in Euro von dann")),
-    ("Vermögen zu Entnahmebeginn", eur(vermoegen_beginn),
-     f"davon {eur(einmal)} Einmalauszahlung" if einmal > 0 else "Depots, Kapital und Auszahlpläne"),
+    ("Kapital bei Auszahlungsbeginn", eur(vermoegen_beginn + kapital_rente),
+     (f"{eur(vermoegen_beginn)} für Entnahmen, {eur(kapital_rente)} wird zur Rente" if kapital_rente > 0
+      else "Depots, Kapital und Auszahlpläne") + (f", {eur(einmal)} auf einmal" if einmal > 0 else "")),
 ]
 st.markdown(ui.kacheln_html(kpis), unsafe_allow_html=True)
 
@@ -353,6 +360,8 @@ with c2:
                                                                          font=dict(size=12)),
                       margin=dict(l=8, r=16, t=48, b=40), yaxis=dict(tickformat=",.0f"))
     zeigen(fig)
+    if kapital_rente > 0:
+        st.caption(VERRENTET)
 
 # Spielraum bei den Renditen
 st.markdown("**Was passiert, wenn die Renditen anders kommen?**")
@@ -448,7 +457,8 @@ with pdf_platz:
                       "serien": [(k, FARBEN[k], [float(x) for x in vk[k]]) for k in vk.columns
                                  if vk[k].abs().sum() > 0],
                       "marke": int(beginn) if beginn > alter else None, "marke_text": f"Rentenbeginn ({beginn})",
-                      "untertitel": "Euro, heutige Kaufkraft" if real else "Euro des jeweiligen Jahres"},
+                      "untertitel": "Euro, heutige Kaufkraft" if real else "Euro des jeweiligen Jahres",
+                      "hinweis": VERRENTET if kapital_rente > 0 else ""},
         "quellen": pdf_quellen,
         "spielraum_kopf": SPIELRAUM_KOPF, "spielraum": spielraum, "spielraum_fuss": SPIELRAUM_FUSS,
         "annahmen": [
