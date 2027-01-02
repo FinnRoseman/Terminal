@@ -29,7 +29,7 @@ def _merk(*a, **k):
     st.ausgabe.append((a, k))
 
 for n in ("markdown", "caption", "write", "info", "warning", "error", "success", "toast", "json", "dataframe",
-          "plotly_chart", "subheader", "metric", "page_link", "html"):
+          "plotly_chart", "subheader", "metric", "page_link", "html", "download_button"):
     setattr(st, n, _merk)
 
 def _wert(key, standard):

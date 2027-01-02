@@ -9,3 +9,4 @@ matplotlib
 seaborn
 statsmodels
 setuptools
+reportlab>=4.0

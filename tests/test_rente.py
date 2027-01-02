@@ -88,3 +88,37 @@ def test_dynamik_kaufkraft_und_namen():
     kat = rente.nach_kategorie(ein, erg["quellen"])
     assert list(kat.columns) == rente.KATEGORIEN
     assert rente.berechnen({"alter": 70}, 90)["einkommen"].empty
+
+
+def test_pdf_bericht():
+    pytest.importorskip("reportlab")
+    pypdf = pytest.importorskip("pypdf")
+    import io
+    from terminal import rente_pdf
+    alter = list(range(67, 101))
+    b = {"titel_name": "Maria", "stand": "2. Januar 2027", "art_text": "brutto",
+         "kpis": [("Monatlich ab 67", "3.301 €", "brutto"), ("davon Renten", "2.718 €", "laufen weiter"),
+                  ("aus Vermögen", "582 €", "bis 90"), ("Ab 90 noch", "3.974 €", "danach"),
+                  ("Vermögen", "143.649 €", "Depots")],
+         "zusammenfassung": "Mit Rentenbeginn mit 67 kommen <b>3.301 €</b> zusammen.",
+         "einkommen": {"alter": alter, "serien": [("Gesetzliche Rente", "#2F62B5", [1600.0] * len(alter)),
+                                                  ("Depots", "#8E5BB5", [500.0 if a < 90 else 0.0 for a in alter])],
+                       "marke": 90, "marke_text": "Vermögen aufgebraucht (90)"},
+         "vergleich": {"titel": "Monatlich ab 67", "namen": ["bis 80", "bis 90"], "laufend": [2700.0, 2700.0],
+                       "vermoegen": [900.0, 600.0], "farben": ["#2F62B5", "#8E5BB5"],
+                       "legende": [("Renten und Mieten", "#2F62B5"), ("aus Vermögen", "#8E5BB5")], "gewaehlt": 1},
+         "vermoegen": {"alter": list(range(60, 101)), "serien": [("Depots", "#8E5BB5", [max(0.0, 100_000 - 4000 * i)
+                                                                                      for i in range(41)])],
+                       "marke": 67, "marke_text": "Rentenbeginn (67)", "untertitel": "Euro"},
+         "quellen": [[["Gesetzliche Rente", "Gesetzliche Rente"], "ab 67", "lebenslang", "–", "1.666 €", ""]],
+         "spielraum_kopf": ["Renditen", "Kapital", "Monatlich", "aus Vermögen"],
+         "spielraum": [["wie eingegeben", "199.705 €", "3.301 €", "582 €"]], "spielraum_fuss": "Hinweis.",
+         "annahmen": [("Alter heute", "60 Jahre"), ("Rentenbeginn", "mit 67"), ("Inflation", "2,00 %")],
+         "methode": ["Ansparen: so.", "Entnahme: so."], "fuss": "Modellrechnung."}
+    daten = rente_pdf.pdf_erstellen(b)
+    leser = pypdf.PdfReader(io.BytesIO(daten))
+    text = " ".join(s.extract_text() for s in leser.pages)
+    assert daten[:5] == b"%PDF-" and len(leser.pages) <= 2
+    assert "Rentenübersicht für Maria" in text and "3.301 €" in text and "Seite 1 von" in text
+    assert rente_pdf.schritte(3974) == [0, 1000, 2000, 3000, 4000]
+    assert rente_pdf.tausender(143649.4) == "143.649"

@@ -3,13 +3,17 @@ reichen soll. Die Rechenregeln stehen in terminal/rente.py. Eingaben mit dem Pr�
 im Browser gespeichert (terminal/speicher.py)."""
 from __future__ import annotations
 
+import json
+import re
+from datetime import date
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from bewertung import design as d
 from bewertung.design import zahl
-from terminal import rente, ui
+from terminal import rente, rente_pdf, ui
 
 FARBEN = {"Gesetzliche Rente": "#2F62B5", "Versicherungen": "#0A9A86", "Mieten": "#C0842F", "Depots": "#8E5BB5",
           "Altersvorsorgedepot": "#6E9A1E"}
@@ -263,7 +267,8 @@ vermoegen_beginn = sum(wert_bei(q.kapital_beginn, q.beginn or beginn, False) for
 einmal = sum(wert_bei(q.einmal, q.beginn or beginn, False) for q in quellen if q.einmal > 0)
 
 st.markdown('<div class="tt-abschnitt">Ergebnis</div>', unsafe_allow_html=True)
-st.markdown(ui.kacheln_html([
+pdf_platz = st.container(key="re_pdf")  # wird am Ende gefüllt, wenn alle Zahlen für das PDF feststehen
+kpis = [
     (f"Monatlich ab {ab}", eur(wert_bei(s0["gesamt"], ab)), art_text),
     ("davon Renten und Mieten", eur(wert_bei(s0["laufend"], ab)), "laufen unabhängig vom Planungsalter"),
     ("davon aus Vermögen", eur(wert_bei(s0["vermoegen"], ab)), f"Entnahmen, die bis {plan} reichen"),
@@ -271,7 +276,8 @@ st.markdown(ui.kacheln_html([
      "wenn das Vermögen aufgebraucht ist" + ("" if real else ", in Euro von dann")),
     ("Vermögen zu Entnahmebeginn", eur(vermoegen_beginn),
      f"davon {eur(einmal)} Einmalauszahlung" if einmal > 0 else "Depots, Kapital und Auszahlpläne"),
-]), unsafe_allow_html=True)
+]
+st.markdown(ui.kacheln_html(kpis), unsafe_allow_html=True)
 
 
 def zeigen(fig):
@@ -346,47 +352,119 @@ with c2:
 
 # Spielraum bei den Renditen
 st.markdown("**Was passiert, wenn die Renditen anders kommen?**")
-zeilen = []
+spielraum = []
 for plus, name in ((-1.0, "1 Prozentpunkt weniger"), (0.0, "wie eingegeben"), (1.0, "1 Prozentpunkt mehr")):
     e2 = rente.berechnen(eingaben, plan, rendite_plus=plus)
     s = rente.summe_bei(e2, ab)
     kap = sum(wert_bei(q.kapital_beginn, q.beginn or beginn, False) for q in e2["quellen"]
               if q.aus_vermoegen or q.kapital_beginn > 0)
-    zeilen.append([(name, ""), (eur(kap), ""), (eur(wert_bei(s["gesamt"], ab)), ""),
-                   (eur(wert_bei(s["vermoegen"], ab)), "")])
-st.markdown(ui.tabelle_html(["Renditen", "Kapital bei Beginn", f"Monatlich ab {ab}", "davon aus Vermögen"],
-                            zeilen, fuss="Gilt für alle Renditen: Depots, fondsgebundene Versicherungen und "
-                                         "Altersvorsorgedepot, in der Anspar- und der Entnahmephase. Kapital bei "
-                                         "Beginn schließt fondsgebundene Versicherungen vor der Verrentung ein."),
+    spielraum.append([name, eur(kap), eur(wert_bei(s["gesamt"], ab)), eur(wert_bei(s["vermoegen"], ab))])
+SPIELRAUM_KOPF = ["Renditen", "Kapital bei Beginn", f"Monatlich ab {ab}", "davon aus Vermögen"]
+SPIELRAUM_FUSS = ("Gilt für alle Renditen: Depots, fondsgebundene Versicherungen und Altersvorsorgedepot, in der "
+                  "Anspar- und der Entnahmephase. Kapital bei Beginn schließt fondsgebundene Versicherungen vor der "
+                  "Verrentung ein.")
+st.markdown(ui.tabelle_html(SPIELRAUM_KOPF, [[(x, "") for x in z] for z in spielraum], fuss=SPIELRAUM_FUSS),
             unsafe_allow_html=True)
 
 # Übersicht je Quelle
 st.markdown("**Alle Quellen im Überblick**")
-zeilen = []
+zeilen, pdf_quellen = [], []
 for q in sorted(quellen, key=lambda q: (rente.KATEGORIEN.index(q.kategorie), q.beginn or 0)):
     start = q.beginn if q.beginn is not None else alter
     erste_z = erg["einkommen"][q.name]
     erste_z = erste_z[erste_z > 0]
     monatlich = wert_bei(float(erste_z.iloc[0]), float(erste_z.index[0])) if len(erste_z) else 0.0
     dauer = "lebenslang" if q.lebenslang else (f"bis {int(q.ende)}" if q.ende else "–")
-    zeilen.append([(q.name, "", q.kategorie), (f"ab {int(start)}", ""), (dauer, ""),
-                   (eur(wert_bei(q.kapital_beginn, start, False)) if q.kapital_beginn > 0 else "–", ""),
+    kapital_text = eur(wert_bei(q.kapital_beginn, start, False)) if q.kapital_beginn > 0 else "–"
+    zeilen.append([(q.name, "", q.kategorie), (f"ab {int(start)}", ""), (dauer, ""), (kapital_text, ""),
                    (eur(monatlich), ""), (q.hinweis or "", "")])
+    pdf_quellen.append([[q.name, q.kategorie], f"ab {int(start)}", dauer, kapital_text, eur(monatlich),
+                        q.hinweis or ""])
 st.markdown(ui.tabelle_html(["Quelle", "Beginn", "Dauer", "Kapital bei Beginn", "Monatlich zu Beginn", "Hinweis"],
                             zeilen, fuss=f"Beträge {art_text}."), unsafe_allow_html=True)
 
+METHODE = [
+    "Ansparen: Wert heute plus monatliche Beiträge, monatlich verzinst mit der Rendite bis Beginn. Zulagen zum "
+    "Altersvorsorgedepot kommen einmal im Jahr dazu.",
+    "Verrentung: Kapital geteilt durch 10.000 mal Rentenfaktor. Bei Versicherungen zählt mindestens die garantierte "
+    "Rente.",
+    "Entnahme aus Vermögen: So viel, dass das Kapital genau bis zum Planungsalter reicht. Das Restkapital bleibt bis "
+    "dahin angelegt und bringt die Rendite in der Entnahme. Beim Altersvorsorgedepot läuft der Auszahlplan "
+    "mindestens bis 85, wie es das Gesetz verlangt.",
+    "Gesetzliche Rente: Betrag aus der Renteninformation, bis zum Beginn und danach jährlich mit der "
+    "Rentenanpassung erhöht.",
+    "Heutige Kaufkraft: Alle Beträge werden mit der Inflation auf heute zurückgerechnet.",
+    "Steuern und Krankenversicherung sind nur als Pauschale berücksichtigt. Wie viel tatsächlich abgeht, hängt vom "
+    "gesamten Einkommen, dem Jahr des Rentenbeginns und der Art der Krankenversicherung ab.",
+]
 with st.expander("So rechnet der Rentenrechner"):
-    st.markdown(
-        "- **Ansparen:** Wert heute plus monatliche Beiträge, monatlich verzinst mit der Rendite bis Beginn. "
-        "Zulagen zum Altersvorsorgedepot kommen einmal im Jahr dazu.\n"
-        "- **Verrentung:** Kapital geteilt durch 10.000 mal Rentenfaktor. Bei Versicherungen zählt mindestens die "
-        "garantierte Rente.\n"
-        "- **Entnahme aus Vermögen:** So viel, dass das Kapital genau bis zum Planungsalter reicht. Das Restkapital "
-        "bleibt bis dahin angelegt und bringt die Rendite in der Entnahme. Beim Altersvorsorgedepot läuft der "
-        "Auszahlplan mindestens bis 85, wie es das Gesetz verlangt.\n"
-        "- **Gesetzliche Rente:** Betrag aus der Renteninformation, bis zum Beginn und danach jährlich mit der "
-        "Rentenanpassung erhöht.\n"
-        "- **Heutige Kaufkraft:** Alle Beträge werden mit der Inflation auf heute zurückgerechnet.\n"
-        "- **Steuern und Krankenversicherung** sind nur als Pauschale berücksichtigt. Wie viel tatsächlich abgeht, "
-        "hängt vom gesamten Einkommen, dem Jahr des Rentenbeginns und der Art der Krankenversicherung ab.\n\n"
-        "Eine Modellrechnung mit deinen Annahmen, keine Renten- oder Anlageberatung.")
+    st.markdown("\n".join(f"- {m}" for m in METHODE) + "\n\nEine Modellrechnung mit deinen Annahmen, keine Renten- "
+                "oder Anlageberatung.")
+
+# ----------------------------------------------------------------------------
+# PDF zum Herunterladen (oben im Ergebnis eingeblendet)
+# ----------------------------------------------------------------------------
+MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+          "November", "Dezember"]
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def pdf_bytes(daten_json: str) -> bytes:
+    return rente_pdf.pdf_erstellen(json.loads(daten_json))
+
+
+with pdf_platz:
+    c = st.columns([2.2, 1.3, 2.5], vertical_alignment="bottom")
+    name = c[0].text_input("Name im Dokument (optional)", max_chars=40, key="tt_re_pdf_name",
+                           placeholder="z. B. Maria Muster")
+    heute = date.today()
+    summe_text = (f"Mit Rentenbeginn mit {ab} kommen voraussichtlich <b>{eur(wert_bei(s0['gesamt'], ab))}</b> im "
+                  f"Monat zusammen ({art_text}). {eur(wert_bei(s0['laufend'], ab))} davon zahlen Renten und Mieten "
+                  f"unabhängig davon, wie alt man wird. {eur(wert_bei(s0['vermoegen'], ab))} kommen aus dem "
+                  f"Vermögen, das so bis zum Alter {plan} reicht.")
+    if plan < rente.MAX_ALTER:
+        summe_text += f" Danach bleiben {eur(wert_bei(nach_plan['gesamt'], plan))} im Monat."
+    bericht = {
+        "titel_name": (name or "").strip(),
+        "stand": f"{heute.day}. {MONATE[heute.month - 1]} {heute.year}",
+        "art_text": art_text,
+        "kpis": kpis,
+        "zusammenfassung": summe_text,
+        "einkommen": {"alter": [int(a) for a in kat.index],
+                      "serien": [(k, FARBEN[k], [float(x) for x in kat[k]]) for k in kat.columns
+                                 if kat[k].abs().sum() > 0],
+                      "marke": int(plan) if plan < rente.MAX_ALTER else None,
+                      "marke_text": f"Vermögen aufgebraucht ({plan})"},
+        "vergleich": {"titel": f"Monatlich ab {ab}", "namen": [f"bis {p}" for p in tab.index],
+                      "laufend": [float(x) for x in lauf], "vermoegen": [float(x) for x in verm],
+                      "farben": [LAUFEND, VERMOEGEN],
+                      "legende": [("Renten und Mieten", LAUFEND), ("aus Vermögen", VERMOEGEN)],
+                      "gewaehlt": list(tab.index).index(plan) if plan in tab.index else None},
+        "vermoegen": {"alter": [int(a) for a in vk.index],
+                      "serien": [(k, FARBEN[k], [float(x) for x in vk[k]]) for k in vk.columns
+                                 if vk[k].abs().sum() > 0],
+                      "marke": int(beginn) if beginn > alter else None, "marke_text": f"Rentenbeginn ({beginn})",
+                      "untertitel": "Euro, heutige Kaufkraft" if real else "Euro des jeweiligen Jahres"},
+        "quellen": pdf_quellen,
+        "spielraum_kopf": SPIELRAUM_KOPF, "spielraum": spielraum, "spielraum_fuss": SPIELRAUM_FUSS,
+        "annahmen": [
+            ("Alter heute", f"{alter} Jahre"), ("Rentenbeginn", f"mit {beginn}"),
+            ("Vermögen soll reichen bis", f"Alter {plan}"), ("Inflation", f"{zahl(inflation, 2)} % pro Jahr"),
+            ("Rentenanpassung", f"{zahl(gr_anpassung, 2)} % pro Jahr"),
+            ("Entnahmen aus Vermögen", "steigen mit der Inflation" if dynamik else "gleich hoch in Euro"),
+            ("Steuern und Krankenkasse", f"pauschal {zahl(abzug, 0)} % abgezogen" if abzug > 0 else "nicht abgezogen"),
+            ("Darstellung", anzeige),
+        ],
+        "methode": METHODE,
+        "fuss": "Modellrechnung mit den eingegebenen Annahmen, keine Renten- oder Anlageberatung.",
+    }
+    try:
+        datei = pdf_bytes(json.dumps(bericht, ensure_ascii=False, default=str))
+        sauber = re.sub(r"[^\w .-]", "", bericht["titel_name"]).strip()
+        c[1].download_button("Als PDF herunterladen", data=datei, mime="application/pdf",
+                             file_name=f"Rentenübersicht {sauber + ' ' if sauber else ''}{heute:%Y-%m-%d}.pdf",
+                             icon=":material/picture_as_pdf:", type="primary", key="tb_re_pdf",
+                             use_container_width=True)
+        c[2].caption("Kennzahlen, Grafiken, alle Quellen und die Annahmen auf zwei Seiten A4.")
+    except Exception as fehler:  # Das PDF darf die Seite nie blockieren
+        c[1].caption(f"PDF gerade nicht möglich ({type(fehler).__name__}).")
